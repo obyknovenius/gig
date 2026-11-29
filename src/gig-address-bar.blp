@@ -20,4 +20,36 @@ template $GigAddressBar: Gtk.Widget {
             leave => $gig_address_bar_entry_focus_leave_cb() swapped;
         }
     }
+
+    Gtk.Popover suggestions_popover {
+        has-arrow: false;
+        can-focus: false;
+        autohide: false;
+
+        Gtk.ScrolledWindow {
+            propagate-natural-height: true;
+            hscrollbar-policy: never;
+
+            Gtk.ListView {
+                single-click-activate: true;
+                activate => $gig_address_bar_suggestion_activate_cb() swapped;
+
+                model: Gtk.SingleSelection suggestions_selection {};
+
+                factory: Gtk.BuilderListItemFactory {
+                    template Gtk.ListItem {
+                        child: Gtk.Label {
+                            xalign: 0;
+                            ellipsize: end;
+                            label: bind template.item as <Gtk.StringObject>.string;
+                        };
+                    }
+                };
+            }
+        }
+
+        styles [
+            "menu",
+        ]
+    }
 }

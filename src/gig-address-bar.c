@@ -1,14 +1,19 @@
 #include "gig-address-bar-private.h"
 
+#include "gig-application.h"
 #include "gig-tab.h"
 #include "gig-uri-utils.h"
 #include "gig-web-view.h"
+
+#include "history/gig-history-service.h"
 
 struct _GigAddressBar
 {
   GtkWidget parent_instance;
 
   GtkEntry *entry;
+  GtkPopover *suggestions_popover;
+  GtkSingleSelection *suggestions_selection;
 
   gboolean editing;
   gboolean modified;
@@ -28,6 +33,8 @@ static void gig_address_bar_update_primary_icon (GigAddressBar *self);
 static void gig_address_bar_update_secondary_icon (GigAddressBar *self);
 
 static void gig_address_bar_update_progress (GigAddressBar *self);
+
+static void gig_address_bar_update_suggestions (GigAddressBar *self);
 
 static void gig_address_bar_entry_changed_cb (GigAddressBar *self,
                                               GtkEntry *entry);
@@ -66,6 +73,7 @@ gig_address_bar_set_editing (GigAddressBar *self,
   gig_address_bar_update_primary_icon (self);
   gig_address_bar_update_secondary_icon (self);
   gig_address_bar_update_progress (self);
+  gig_address_bar_update_suggestions (self);
 }
 
 static void
@@ -183,6 +191,41 @@ gig_address_bar_update_progress (GigAddressBar *self)
 }
 
 static void
+gig_address_bar_update_suggestions (GigAddressBar *self)
+{
+  GigHistoryService *history_service;
+  g_autoptr (GListModel) pages = NULL;
+  g_autoptr (GError) error = NULL;
+  const gchar *text;
+
+  g_assert (GIG_IS_ADDRESS_BAR (self));
+
+  history_service = gig_application_get_history_service (GIG_APPLICATION_DEFAULT);
+  text = gtk_editable_get_text (GTK_EDITABLE (self->entry));
+
+  if (!self->editing || !self->modified || text[0] == '\0')
+    {
+      gtk_popover_popdown (self->suggestions_popover);
+      return;
+    }
+
+  pages = gig_history_service_find_most_visited (history_service, text, 5, &error);
+  if (!pages)
+    {
+      g_warning ("Could not find most visited pages: %s", error->message);
+      gtk_popover_popdown (self->suggestions_popover);
+      return;
+    }
+
+  gtk_single_selection_set_model (self->suggestions_selection, pages);
+
+  if (g_list_model_get_n_items (pages) > 0)
+    gtk_popover_popup (self->suggestions_popover);
+  else
+    gtk_popover_popdown (self->suggestions_popover);
+}
+
+static void
 gig_address_bar_entry_changed_cb (GigAddressBar *self,
                                   GtkEntry *entry)
 {
@@ -191,6 +234,7 @@ gig_address_bar_entry_changed_cb (GigAddressBar *self,
   gig_address_bar_set_modified (self, TRUE);
 
   gig_address_bar_update_secondary_icon (self);
+  gig_address_bar_update_suggestions (self);
 }
 
 static gboolean
@@ -289,6 +333,27 @@ gig_address_bar_entry_icon_release_cb (GigAddressBar *self,
 
   if (icon_pos == GTK_ENTRY_ICON_SECONDARY)
     gtk_editable_delete_text (GTK_EDITABLE (entry), 0, -1);
+}
+
+static void
+gig_address_bar_suggestion_activate_cb (GigAddressBar *self,
+                                        guint position,
+                                        GtkListItem *list_item)
+{
+  g_autoptr (GtkStringObject) item = NULL;
+  const gchar *uri;
+
+  g_assert (GIG_IS_ADDRESS_BAR (self));
+
+  item = g_list_model_get_item (G_LIST_MODEL (self->suggestions_selection), position);
+  uri = gtk_string_object_get_string (item);
+
+  gig_address_bar_set_text (self, uri);
+  gig_address_bar_set_modified (self, FALSE);
+
+  webkit_web_view_load_uri (WEBKIT_WEB_VIEW (self->web_view), uri);
+
+  gtk_widget_grab_focus (GTK_WIDGET (self->web_view));
 }
 
 static gboolean
@@ -390,6 +455,37 @@ gig_address_bar_finalize (GObject *object)
   G_OBJECT_CLASS (gig_address_bar_parent_class)->finalize (object);
 }
 
+static void
+gig_address_bar_measure (GtkWidget *widget,
+                         GtkOrientation orientation,
+                         int for_size,
+                         int *minimum,
+                         int *natural,
+                         int *minimum_baseline,
+                         int *natural_baseline)
+{
+  GigAddressBar *self = (GigAddressBar *) widget;
+
+  gtk_widget_measure (GTK_WIDGET (self->entry), orientation, for_size,
+                      minimum, natural, minimum_baseline, natural_baseline);
+}
+
+static void
+gig_address_bar_size_allocate (GtkWidget *widget,
+                               int width,
+                               int height,
+                               int baseline)
+{
+  GigAddressBar *self = (GigAddressBar *) widget;
+
+  gtk_widget_allocate (GTK_WIDGET (self->entry), width, height, baseline, NULL);
+
+  gtk_widget_set_size_request (GTK_WIDGET (self->suggestions_popover), width, -1);
+
+  if (gtk_widget_get_visible (GTK_WIDGET (self->suggestions_popover)))
+    gtk_popover_present (self->suggestions_popover);
+}
+
 static gboolean
 gig_address_bar_grab_focus (GtkWidget *widget)
 {
@@ -422,13 +518,16 @@ gig_address_bar_class_init (GigAddressBarClass *klass)
   object_class->dispose = gig_address_bar_dispose;
   object_class->finalize = gig_address_bar_finalize;
 
+  widget_class->measure = gig_address_bar_measure;
+  widget_class->size_allocate = gig_address_bar_size_allocate;
   widget_class->grab_focus = gig_address_bar_grab_focus;
   widget_class->css_changed = gig_address_bar_css_changed;
 
   gtk_widget_class_set_template_from_resource (widget_class, "/com/github/obyknovenius/Gig/gig-address-bar.ui");
-  gtk_widget_class_set_layout_manager_type (widget_class, GTK_TYPE_BIN_LAYOUT);
 
   gtk_widget_class_bind_template_child (widget_class, GigAddressBar, entry);
+  gtk_widget_class_bind_template_child (widget_class, GigAddressBar, suggestions_popover);
+  gtk_widget_class_bind_template_child (widget_class, GigAddressBar, suggestions_selection);
 
   gtk_widget_class_bind_template_callback (widget_class, gig_address_bar_entry_changed_cb);
   gtk_widget_class_bind_template_callback (widget_class, gig_address_bar_entry_activate_cb);
@@ -436,12 +535,15 @@ gig_address_bar_class_init (GigAddressBarClass *klass)
   gtk_widget_class_bind_template_callback (widget_class, gig_address_bar_entry_event_cb);
   gtk_widget_class_bind_template_callback (widget_class, gig_address_bar_entry_focus_enter_cb);
   gtk_widget_class_bind_template_callback (widget_class, gig_address_bar_entry_focus_leave_cb);
+  gtk_widget_class_bind_template_callback (widget_class, gig_address_bar_suggestion_activate_cb);
 }
 
 static void
 gig_address_bar_init (GigAddressBar *self)
 {
   gtk_widget_init_template (GTK_WIDGET (self));
+
+  gtk_popover_set_offset (self->suggestions_popover, 0, 6);
 
   self->web_view_signals = g_signal_group_new (GIG_TYPE_WEB_VIEW);
 
