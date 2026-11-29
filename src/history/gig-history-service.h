@@ -25,4 +25,9 @@ GListModel *gig_history_service_find_visits (GigHistoryService *self,
                                              guint limit,
                                              GError **error);
 
+GListModel *gig_history_service_find_most_visited (GigHistoryService *self,
+                                                   const gchar *search,
+                                                   guint limit,
+                                                   GError **error);
+
 G_END_DECLS

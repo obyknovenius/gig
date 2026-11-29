@@ -250,11 +250,14 @@ gig_history_service_add_visit (GigHistoryService *self,
   if (!should_record (uri))
     return TRUE;
 
-  /* The no-op update makes RETURNING give the id of an existing page too.
-   * DO NOTHING would return no row for it. */
+  /* A new page starts with one visit; an existing one gets its count bumped.
+   * Either way RETURNING gives the page id. */
   upsert_page = gig_history_service_prepare (self,
-                                             "INSERT INTO pages (uri) VALUES (?) "
-                                             "ON CONFLICT (uri) DO UPDATE SET uri = excluded.uri "
+                                             "INSERT INTO pages (uri, visit_count, last_visit_time) "
+                                             "VALUES (?1, 1, ?2) "
+                                             "ON CONFLICT (uri) DO UPDATE SET "
+                                             "  visit_count = visit_count + 1, "
+                                             "  last_visit_time = excluded.last_visit_time "
                                              "RETURNING id",
                                              error);
   if (!upsert_page)
@@ -270,6 +273,7 @@ gig_history_service_add_visit (GigHistoryService *self,
     return FALSE;
 
   sqlite3_bind_text (upsert_page, 1, uri, -1, SQLITE_STATIC);
+  sqlite3_bind_int64 (upsert_page, 2, now);
 
   if (sqlite3_step (upsert_page) != SQLITE_ROW)
     {
@@ -374,10 +378,11 @@ gig_history_service_find_visits (GigHistoryService *self,
   while ((rc = sqlite3_step (stmt)) == SQLITE_ROW)
     {
       g_autoptr (GigHistoryVisit) visit = NULL;
+      const gchar *uri = (const gchar *) sqlite3_column_text (stmt, 0);
+      const gchar *title = (const gchar *) sqlite3_column_text (stmt, 1);
+      gint64 time = sqlite3_column_int64 (stmt, 2);
 
-      visit = gig_history_visit_new ((const gchar *) sqlite3_column_text (stmt, 0),
-                                     (const gchar *) sqlite3_column_text (stmt, 1),
-                                     sqlite3_column_int64 (stmt, 2));
+      visit = gig_history_visit_new (uri, title, time);
 
       g_list_store_append (visits, visit);
     }
@@ -389,4 +394,52 @@ gig_history_service_find_visits (GigHistoryService *self,
     }
 
   return G_LIST_MODEL (g_steal_pointer (&visits));
+}
+
+GListModel *
+gig_history_service_find_most_visited (GigHistoryService *self,
+                                       const gchar *search,
+                                       guint limit,
+                                       GError **error)
+{
+  g_autoptr (sqlite3_stmt) stmt = NULL;
+  g_autoptr (GtkStringList) pages = NULL;
+  gint rc;
+
+  g_return_val_if_fail (GIG_IS_HISTORY_SERVICE (self), NULL);
+  g_return_val_if_fail (error == NULL || *error == NULL, NULL);
+
+  stmt = gig_history_service_prepare (self,
+                                      "SELECT uri "
+                                      "FROM pages "
+                                      "WHERE ?1 IS NULL "
+                                      "   OR instr (lower (uri), lower (?1)) > 0 "
+                                      "ORDER BY visit_count DESC, last_visit_time DESC "
+                                      "LIMIT ?2",
+                                      error);
+  if (!stmt)
+    return NULL;
+
+  if (search && search[0] == '\0')
+    search = NULL;
+
+  sqlite3_bind_text (stmt, 1, search, -1, SQLITE_STATIC);
+  sqlite3_bind_int64 (stmt, 2, limit);
+
+  pages = gtk_string_list_new (NULL);
+
+  while ((rc = sqlite3_step (stmt)) == SQLITE_ROW)
+    {
+      const gchar *uri = (const gchar *) sqlite3_column_text (stmt, 0);
+
+      gtk_string_list_append (pages, uri);
+    }
+
+  if (rc != SQLITE_DONE)
+    {
+      gig_history_service_set_error (self, error, "Could not query most visited pages");
+      return NULL;
+    }
+
+  return G_LIST_MODEL (g_steal_pointer (&pages));
 }
