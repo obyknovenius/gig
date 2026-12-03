@@ -1,0 +1,46 @@
+using Gtk 4.0;
+
+template $GigAddressEntry: Gtk.Widget {
+    Gtk.Image security_level_icon {
+        sensitive: false;
+        visible: false;
+
+        styles [
+            "left",
+        ]
+    }
+
+    Gtk.Image find_icon {
+        icon-name: 'system-search-symbolic';
+        sensitive: false;
+
+        styles [
+            "left",
+        ]
+    }
+
+    Gtk.Text text {
+        placeholder-text: "Search or enter website address";
+        hexpand: true;
+        activate => $gig_address_entry_text_activate_cb() swapped;
+    }
+
+    Gtk.Image clear_icon {
+        icon-name: 'edit-clear-symbolic';
+        visible: false;
+
+        styles [
+            "right",
+        ]
+
+        Gtk.GestureClick {
+            released => $gig_address_entry_clear_released_cb() swapped;
+        }
+    }
+
+    Gtk.ProgressBar progress_bar {
+        css-name: "progress";
+        can-target: false;
+        visible: false;
+    }
+}

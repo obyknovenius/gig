@@ -1,14 +1,10 @@
 using Gtk 4.0;
 
 template $GigAddressBar: Gtk.Widget {
-    Gtk.Entry entry {
-        placeholder-text: "Search or enter website address";
-        primary-icon-name: "system-search-symbolic";
-        primary-icon-sensitive: false;
+    $GigAddressEntry entry {
         sensitive: false;
         changed => $gig_address_bar_entry_changed_cb() swapped;
         activate => $gig_address_bar_entry_activate_cb() swapped;
-        icon-release => $gig_address_bar_entry_icon_release_cb() swapped;
 
         Gtk.EventControllerLegacy {
             propagation-phase: capture;

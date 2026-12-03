@@ -1,5 +1,6 @@
 #include "gig-address-bar-private.h"
 
+#include "gig-address-entry.h"
 #include "gig-application.h"
 #include "gig-tab.h"
 #include "gig-uri-utils.h"
@@ -11,7 +12,7 @@ struct _GigAddressBar
 {
   GtkWidget parent_instance;
 
-  GtkEntry *entry;
+  GigAddressEntry *entry;
   GtkPopover *suggestions_popover;
   GtkSingleSelection *suggestions_selection;
 
@@ -37,7 +38,7 @@ static void gig_address_bar_update_progress (GigAddressBar *self);
 static void gig_address_bar_update_suggestions (GigAddressBar *self);
 
 static void gig_address_bar_entry_changed_cb (GigAddressBar *self,
-                                              GtkEntry *entry);
+                                              GigAddressEntry *entry);
 
 static void
 gig_address_bar_set_text (GigAddressBar *self,
@@ -102,7 +103,7 @@ gig_address_bar_update_attributes (GigAddressBar *self)
   text = gtk_editable_get_text (GTK_EDITABLE (self->entry));
 
   if (self->editing || self->modified || text[0] == '\0')
-    gtk_entry_set_attributes (self->entry, NULL);
+    gig_address_entry_set_attributes (self->entry, NULL);
   else
     {
       g_autoptr (PangoAttrList) attrs = pango_attr_list_new ();
@@ -127,16 +128,17 @@ gig_address_bar_update_attributes (GigAddressBar *self)
           pango_attr_list_insert (attrs, attr);
         }
 
-      gtk_entry_set_attributes (self->entry, attrs);
+      gig_address_entry_set_attributes (self->entry, attrs);
     }
 }
 
 static void
 gig_address_bar_update_primary_icon (GigAddressBar *self)
 {
-  const gchar *icon_name = NULL;
   const gchar *uri = NULL;
+  const gchar *security_level_icon_name = NULL;
   GigConnectionSecurityLevel connection_security_level = GIG_CONNECTION_SECURITY_LEVEL_TBD;
+  gboolean show_search_icon = FALSE;
 
   g_assert (GIG_IS_ADDRESS_BAR (self));
 
@@ -146,32 +148,32 @@ gig_address_bar_update_primary_icon (GigAddressBar *self)
       connection_security_level = gig_web_view_get_connection_security_level (self->web_view);
     }
 
-  if (self->editing || self->modified || !uri || uri[0] == '\0')
-    icon_name = "system-search-symbolic";
-  else if (connection_security_level == GIG_CONNECTION_SECURITY_LEVEL_SECURE)
-    icon_name = "channel-secure-symbolic";
-  else if (connection_security_level == GIG_CONNECTION_SECURITY_LEVEL_INSECURE)
-    icon_name = "channel-insecure-symbolic";
+  show_search_icon = self->editing || self->modified || !uri || uri[0] == '\0';
 
-  gtk_entry_set_icon_from_icon_name (self->entry, GTK_ENTRY_ICON_PRIMARY,
-                                     icon_name);
+  gig_address_entry_set_show_search_icon (self->entry, show_search_icon);
+
+  if (!show_search_icon)
+    {
+      if (connection_security_level == GIG_CONNECTION_SECURITY_LEVEL_SECURE)
+        security_level_icon_name = "channel-secure-symbolic";
+      else if (connection_security_level == GIG_CONNECTION_SECURITY_LEVEL_INSECURE)
+        security_level_icon_name = "channel-insecure-symbolic";
+    }
+
+  gig_address_entry_set_security_level_icon_name (self->entry, security_level_icon_name);
 }
 
 static void
 gig_address_bar_update_secondary_icon (GigAddressBar *self)
 {
-  const gchar *icon_name = NULL;
   const gchar *text = NULL;
 
   g_assert (GIG_IS_ADDRESS_BAR (self));
 
   text = gtk_editable_get_text (GTK_EDITABLE (self->entry));
 
-  if (self->editing && text && text[0] != '\0')
-    icon_name = "edit-clear-symbolic";
-
-  gtk_entry_set_icon_from_icon_name (self->entry, GTK_ENTRY_ICON_SECONDARY,
-                                     icon_name);
+  gig_address_entry_set_show_clear_icon (self->entry,
+                                         self->editing && text && text[0] != '\0');
 }
 
 static void
@@ -187,7 +189,7 @@ gig_address_bar_update_progress (GigAddressBar *self)
   if (!self->editing && !self->modified && web_view && webkit_web_view_is_loading (web_view))
     progress = webkit_web_view_get_estimated_load_progress (web_view);
 
-  gtk_entry_set_progress_fraction (self->entry, progress);
+  gig_address_entry_set_progress_fraction (self->entry, progress);
 }
 
 static void
@@ -227,7 +229,7 @@ gig_address_bar_update_suggestions (GigAddressBar *self)
 
 static void
 gig_address_bar_entry_changed_cb (GigAddressBar *self,
-                                  GtkEntry *entry)
+                                  GigAddressEntry *entry)
 {
   g_assert (GIG_IS_ADDRESS_BAR (self));
 
@@ -301,13 +303,13 @@ gig_address_bar_entry_focus_leave_cb (GigAddressBar *self,
 
 static void
 gig_address_bar_entry_activate_cb (GigAddressBar *self,
-                                   GtkEntry *entry)
+                                   GigAddressEntry *entry)
 {
   const gchar *text;
   g_autofree gchar *uri = NULL;
 
   g_assert (GIG_IS_ADDRESS_BAR (self));
-  g_assert (GTK_IS_ENTRY (entry));
+  g_assert (GIG_IS_ADDRESS_ENTRY (entry));
 
   text = gtk_editable_get_text (GTK_EDITABLE (entry));
   if (!text || text[0] == '\0')
@@ -322,17 +324,6 @@ gig_address_bar_entry_activate_cb (GigAddressBar *self,
   webkit_web_view_load_uri (WEBKIT_WEB_VIEW (self->web_view), uri);
 
   gtk_widget_grab_focus (GTK_WIDGET (self->web_view));
-}
-
-static void
-gig_address_bar_entry_icon_release_cb (GigAddressBar *self,
-                                       GtkEntryIconPosition icon_pos,
-                                       GtkEntry *entry)
-{
-  g_assert (GIG_IS_ADDRESS_BAR (self));
-
-  if (icon_pos == GTK_ENTRY_ICON_SECONDARY)
-    gtk_editable_delete_text (GTK_EDITABLE (entry), 0, -1);
 }
 
 static void
@@ -531,11 +522,12 @@ gig_address_bar_class_init (GigAddressBarClass *klass)
 
   gtk_widget_class_bind_template_callback (widget_class, gig_address_bar_entry_changed_cb);
   gtk_widget_class_bind_template_callback (widget_class, gig_address_bar_entry_activate_cb);
-  gtk_widget_class_bind_template_callback (widget_class, gig_address_bar_entry_icon_release_cb);
   gtk_widget_class_bind_template_callback (widget_class, gig_address_bar_entry_event_cb);
   gtk_widget_class_bind_template_callback (widget_class, gig_address_bar_entry_focus_enter_cb);
   gtk_widget_class_bind_template_callback (widget_class, gig_address_bar_entry_focus_leave_cb);
   gtk_widget_class_bind_template_callback (widget_class, gig_address_bar_suggestion_activate_cb);
+
+  g_type_ensure (GIG_TYPE_ADDRESS_ENTRY);
 }
 
 static void

@@ -1,5 +1,6 @@
 gig_sources = [
   'gig-address-bar.c',
+  'gig-address-entry.c',
   'gig-application.c',
   'gig-find-bar.c',
   'gig-find-entry.c',
@@ -22,6 +23,7 @@ blueprints = custom_target(
   input: files(
     'history/gig-history-dialog.blp',
     'gig-address-bar.blp',
+    'gig-address-entry.blp',
     'gig-find-bar.blp',
     'gig-find-entry.blp',
     'gig-floating-bar.blp',
