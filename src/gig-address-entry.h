@@ -17,6 +17,9 @@ void gig_address_entry_set_show_clear_icon (GigAddressEntry *self,
 void gig_address_entry_set_security_level_icon_name (GigAddressEntry *self,
                                                      const gchar *icon_name);
 
+void gig_address_entry_set_show_progress (GigAddressEntry *self,
+                                          gboolean show);
+
 void gig_address_entry_set_progress_fraction (GigAddressEntry *self,
                                               gdouble fraction);
 

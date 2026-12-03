@@ -179,17 +179,22 @@ gig_address_bar_update_secondary_icon (GigAddressBar *self)
 static void
 gig_address_bar_update_progress (GigAddressBar *self)
 {
-  WebKitWebView *web_view = NULL;
-  gdouble progress = 0.0;
+  WebKitWebView *web_view;
+  gboolean show_progress = FALSE;
+  gdouble fraction = 0.0;
 
   g_assert (GIG_IS_ADDRESS_BAR (self));
 
   web_view = WEBKIT_WEB_VIEW (self->web_view);
 
-  if (!self->editing && !self->modified && web_view && webkit_web_view_is_loading (web_view))
-    progress = webkit_web_view_get_estimated_load_progress (web_view);
+  if (web_view && webkit_web_view_is_loading (web_view))
+    {
+      fraction = webkit_web_view_get_estimated_load_progress (web_view);
+      show_progress = !self->editing && !self->modified && fraction > 0.0;
+    }
 
-  gig_address_entry_set_progress_fraction (self->entry, progress);
+  gig_address_entry_set_show_progress (self->entry, show_progress);
+  gig_address_entry_set_progress_fraction (self->entry, fraction);
 }
 
 static void

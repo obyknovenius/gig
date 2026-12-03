@@ -13,6 +13,7 @@ struct _GigAddressEntry
   gboolean show_search_icon;
   gboolean show_clear_icon;
   gchar *security_level_icon_name;
+  gboolean show_progress;
   gdouble progress_fraction;
 };
 
@@ -26,6 +27,7 @@ enum
   PROP_SHOW_SEARCH_ICON,
   PROP_SHOW_CLEAR_ICON,
   PROP_SECURITY_LEVEL_ICON_NAME,
+  PROP_SHOW_PROGRESS,
   PROP_PROGRESS_FRACTION,
   N_PROPS,
 };
@@ -108,6 +110,10 @@ gig_address_entry_get_property (GObject *object,
       g_value_set_string (value, self->security_level_icon_name);
       return;
 
+    case PROP_SHOW_PROGRESS:
+      g_value_set_boolean (value, self->show_progress);
+      return;
+
     case PROP_PROGRESS_FRACTION:
       g_value_set_double (value, self->progress_fraction);
       return;
@@ -142,6 +148,10 @@ gig_address_entry_set_property (GObject *object,
 
     case PROP_SECURITY_LEVEL_ICON_NAME:
       gig_address_entry_set_security_level_icon_name (self, g_value_get_string (value));
+      break;
+
+    case PROP_SHOW_PROGRESS:
+      gig_address_entry_set_show_progress (self, g_value_get_boolean (value));
       break;
 
     case PROP_PROGRESS_FRACTION:
@@ -204,7 +214,8 @@ gig_address_entry_measure (GtkWidget *widget,
   gig_address_entry_measure_icon (GTK_WIDGET (self->clear_icon),
                                   orientation, minimum, natural);
 
-  if (gtk_widget_should_layout (GTK_WIDGET (self->progress_bar)))
+  if (orientation == GTK_ORIENTATION_VERTICAL &&
+      gtk_widget_should_layout (GTK_WIDGET (self->progress_bar)))
     {
       gint progress_bar_minimum, progress_bar_natural;
 
@@ -295,7 +306,7 @@ gig_address_entry_size_allocate (GtkWidget *widget,
       GtkAllocation progress_bar_allocation;
       gint progress_bar_height;
 
-      gtk_widget_measure (progress_bar, GTK_ORIENTATION_VERTICAL, width,
+      gtk_widget_measure (progress_bar, GTK_ORIENTATION_VERTICAL, -1,
                           NULL, &progress_bar_height, NULL, NULL);
 
       progress_bar_allocation.x = 0;
@@ -348,6 +359,12 @@ gig_address_entry_class_init (GigAddressEntryClass *klass)
                            NULL, NULL,
                            NULL,
                            G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
+
+  properties[PROP_SHOW_PROGRESS] =
+      g_param_spec_boolean ("show-progress",
+                            NULL, NULL,
+                            FALSE,
+                            G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
 
   properties[PROP_PROGRESS_FRACTION] =
       g_param_spec_double ("progress-fraction",
@@ -453,6 +470,22 @@ gig_address_entry_set_security_level_icon_name (GigAddressEntry *self,
 }
 
 void
+gig_address_entry_set_show_progress (GigAddressEntry *self,
+                                     gboolean show)
+{
+  g_return_if_fail (GIG_IS_ADDRESS_ENTRY (self));
+
+  if (self->show_progress == show)
+    return;
+
+  self->show_progress = show;
+
+  gtk_widget_set_visible (GTK_WIDGET (self->progress_bar), show);
+
+  g_object_notify_by_pspec (G_OBJECT (self), properties[PROP_SHOW_PROGRESS]);
+}
+
+void
 gig_address_entry_set_progress_fraction (GigAddressEntry *self,
                                          gdouble fraction)
 {
@@ -466,7 +499,6 @@ gig_address_entry_set_progress_fraction (GigAddressEntry *self,
   self->progress_fraction = fraction;
 
   gtk_progress_bar_set_fraction (GTK_PROGRESS_BAR (self->progress_bar), fraction);
-  gtk_widget_set_visible (GTK_WIDGET (self->progress_bar), fraction > 0);
 
   g_object_notify_by_pspec (G_OBJECT (self), properties[PROP_PROGRESS_FRACTION]);
 }
