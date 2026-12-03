@@ -1,6 +1,8 @@
 using Gtk 4.0;
 
 template $GigAddressEntry: Gtk.Widget {
+    overflow: hidden;
+
     Gtk.Image security_level_icon {
         sensitive: false;
         visible: false;
@@ -43,4 +45,8 @@ template $GigAddressEntry: Gtk.Widget {
         can-target: false;
         visible: false;
     }
+
+    styles [
+        "address",
+    ]
 }
