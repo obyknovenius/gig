@@ -29,10 +29,6 @@ G_DEFINE_FINAL_TYPE (GigAddressBar, gig_address_bar, GTK_TYPE_WIDGET)
 
 static void gig_address_bar_update_attributes (GigAddressBar *self);
 
-static void gig_address_bar_update_primary_icon (GigAddressBar *self);
-
-static void gig_address_bar_update_secondary_icon (GigAddressBar *self);
-
 static void gig_address_bar_update_progress (GigAddressBar *self);
 
 static void gig_address_bar_update_suggestions (GigAddressBar *self);
@@ -71,9 +67,6 @@ gig_address_bar_set_editing (GigAddressBar *self,
   self->editing = editing;
 
   gig_address_bar_update_attributes (self);
-  gig_address_bar_update_primary_icon (self);
-  gig_address_bar_update_secondary_icon (self);
-  gig_address_bar_update_progress (self);
   gig_address_bar_update_suggestions (self);
 }
 
@@ -89,8 +82,6 @@ gig_address_bar_set_modified (GigAddressBar *self,
   self->modified = modified;
 
   gig_address_bar_update_attributes (self);
-  gig_address_bar_update_primary_icon (self);
-  gig_address_bar_update_progress (self);
 }
 
 static void
@@ -133,54 +124,36 @@ gig_address_bar_update_attributes (GigAddressBar *self)
 }
 
 static void
-gig_address_bar_update_primary_icon (GigAddressBar *self)
+gig_address_bar_update_security_level_icon (GigAddressBar *self)
 {
-  const gchar *uri = NULL;
-  const gchar *security_level_icon_name = NULL;
-  GigConnectionSecurityLevel connection_security_level = GIG_CONNECTION_SECURITY_LEVEL_TBD;
-  gboolean show_search_icon = FALSE;
+  const gchar *icon_name = NULL;
 
   g_assert (GIG_IS_ADDRESS_BAR (self));
 
   if (self->web_view)
     {
-      uri = gig_web_view_get_display_uri (self->web_view);
-      connection_security_level = gig_web_view_get_connection_security_level (self->web_view);
+      switch (gig_web_view_get_connection_security_level (self->web_view))
+        {
+        case GIG_CONNECTION_SECURITY_LEVEL_SECURE:
+          icon_name = "channel-secure-symbolic";
+          break;
+
+        case GIG_CONNECTION_SECURITY_LEVEL_INSECURE:
+          icon_name = "channel-insecure-symbolic";
+          break;
+
+        default:
+          break;
+        }
     }
 
-  show_search_icon = self->editing || self->modified || !uri || uri[0] == '\0';
-
-  gig_address_entry_set_show_search_icon (self->entry, show_search_icon);
-
-  if (!show_search_icon)
-    {
-      if (connection_security_level == GIG_CONNECTION_SECURITY_LEVEL_SECURE)
-        security_level_icon_name = "channel-secure-symbolic";
-      else if (connection_security_level == GIG_CONNECTION_SECURITY_LEVEL_INSECURE)
-        security_level_icon_name = "channel-insecure-symbolic";
-    }
-
-  gig_address_entry_set_security_level_icon_name (self->entry, security_level_icon_name);
-}
-
-static void
-gig_address_bar_update_secondary_icon (GigAddressBar *self)
-{
-  const gchar *text = NULL;
-
-  g_assert (GIG_IS_ADDRESS_BAR (self));
-
-  text = gtk_editable_get_text (GTK_EDITABLE (self->entry));
-
-  gig_address_entry_set_show_clear_icon (self->entry,
-                                         self->editing && text && text[0] != '\0');
+  gig_address_entry_set_security_level_icon_name (self->entry, icon_name);
 }
 
 static void
 gig_address_bar_update_progress (GigAddressBar *self)
 {
   WebKitWebView *web_view;
-  gboolean show_progress = FALSE;
   gdouble fraction = 0.0;
 
   g_assert (GIG_IS_ADDRESS_BAR (self));
@@ -188,12 +161,8 @@ gig_address_bar_update_progress (GigAddressBar *self)
   web_view = WEBKIT_WEB_VIEW (self->web_view);
 
   if (web_view && webkit_web_view_is_loading (web_view))
-    {
-      fraction = webkit_web_view_get_estimated_load_progress (web_view);
-      show_progress = !self->editing && !self->modified && fraction > 0.0;
-    }
+    fraction = webkit_web_view_get_estimated_load_progress (web_view);
 
-  gig_address_entry_set_show_progress (self->entry, show_progress);
   gig_address_entry_set_progress_fraction (self->entry, fraction);
 }
 
@@ -240,7 +209,6 @@ gig_address_bar_entry_changed_cb (GigAddressBar *self,
 
   gig_address_bar_set_modified (self, TRUE);
 
-  gig_address_bar_update_secondary_icon (self);
   gig_address_bar_update_suggestions (self);
 }
 
@@ -389,8 +357,6 @@ gig_address_bar_notify_web_view_display_uri_cb (GigAddressBar *self,
 
   uri = gig_web_view_get_display_uri (web_view);
   gig_address_bar_set_text (self, uri);
-
-  gig_address_bar_update_primary_icon (self);
 }
 
 static void
@@ -420,7 +386,7 @@ gig_address_bar_notify_web_view_connection_security_level_cb (GigAddressBar *sel
 {
   g_assert (GIG_IS_ADDRESS_BAR (self));
 
-  gig_address_bar_update_primary_icon (self);
+  gig_address_bar_update_security_level_icon (self);
 }
 
 static void
@@ -597,7 +563,7 @@ gig_address_bar_set_web_view (GigAddressBar *self,
 
   gig_address_bar_reset (self);
 
-  gig_address_bar_update_primary_icon (self);
+  gig_address_bar_update_security_level_icon (self);
   gig_address_bar_update_progress (self);
 }
 

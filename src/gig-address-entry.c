@@ -10,10 +10,7 @@ struct _GigAddressEntry
   GtkImage *security_level_icon;
   GtkProgressBar *progress_bar;
 
-  gboolean show_search_icon;
-  gboolean show_clear_icon;
   gchar *security_level_icon_name;
-  gboolean show_progress;
   gdouble progress_fraction;
 
   gboolean is_editing;
@@ -28,10 +25,7 @@ G_DEFINE_FINAL_TYPE_WITH_CODE (GigAddressEntry, gig_address_entry, GTK_TYPE_WIDG
 enum
 {
   PROP_0,
-  PROP_SHOW_SEARCH_ICON,
-  PROP_SHOW_CLEAR_ICON,
   PROP_SECURITY_LEVEL_ICON_NAME,
-  PROP_SHOW_PROGRESS,
   PROP_PROGRESS_FRACTION,
   N_PROPS,
 };
@@ -45,6 +39,8 @@ enum
 static GParamSpec *properties[N_PROPS];
 static guint signals[N_SIGNALS];
 
+static void gig_address_entry_update_children (GigAddressEntry *self);
+
 static void
 gig_address_entry_set_is_editing (GigAddressEntry *self,
                                   gboolean is_editing)
@@ -55,6 +51,8 @@ gig_address_entry_set_is_editing (GigAddressEntry *self,
     return;
 
   self->is_editing = is_editing;
+
+  gig_address_entry_update_children (self);
 }
 
 static void
@@ -110,6 +108,28 @@ gig_address_entry_set_is_modified (GigAddressEntry *self,
 }
 
 static void
+gig_address_entry_update_children (GigAddressEntry *self)
+{
+  gboolean has_text;
+
+  g_assert (GIG_IS_ADDRESS_ENTRY (self));
+
+  has_text = gtk_text_get_text_length (self->text) > 0;
+
+  gtk_widget_set_visible (GTK_WIDGET (self->find_icon),
+                          self->is_editing || !has_text);
+
+  gtk_widget_set_visible (GTK_WIDGET (self->security_level_icon),
+                          !self->is_editing && has_text);
+
+  gtk_widget_set_visible (GTK_WIDGET (self->clear_icon),
+                          self->is_editing && has_text);
+
+  gtk_widget_set_visible (GTK_WIDGET (self->progress_bar),
+                          !self->is_editing && self->progress_fraction > 0.0);
+}
+
+static void
 gig_address_entry_notify_window_focus_widget_cb (GigAddressEntry *self,
                                                  GParamSpec *pspec,
                                                  GtkWindow *window)
@@ -126,6 +146,8 @@ gig_address_entry_text_changed_cb (GigAddressEntry *self,
   g_assert (GIG_IS_ADDRESS_ENTRY (self));
 
   gig_address_entry_set_is_modified (self, TRUE);
+
+  gig_address_entry_update_children (self);
 }
 
 static void
@@ -187,20 +209,8 @@ gig_address_entry_get_property (GObject *object,
 
   switch (prop_id)
     {
-    case PROP_SHOW_SEARCH_ICON:
-      g_value_set_boolean (value, self->show_search_icon);
-      return;
-
-    case PROP_SHOW_CLEAR_ICON:
-      g_value_set_boolean (value, self->show_clear_icon);
-      return;
-
     case PROP_SECURITY_LEVEL_ICON_NAME:
       g_value_set_string (value, self->security_level_icon_name);
-      return;
-
-    case PROP_SHOW_PROGRESS:
-      g_value_set_boolean (value, self->show_progress);
       return;
 
     case PROP_PROGRESS_FRACTION:
@@ -227,20 +237,8 @@ gig_address_entry_set_property (GObject *object,
 
   switch (prop_id)
     {
-    case PROP_SHOW_SEARCH_ICON:
-      gig_address_entry_set_show_search_icon (self, g_value_get_boolean (value));
-      break;
-
-    case PROP_SHOW_CLEAR_ICON:
-      gig_address_entry_set_show_clear_icon (self, g_value_get_boolean (value));
-      break;
-
     case PROP_SECURITY_LEVEL_ICON_NAME:
       gig_address_entry_set_security_level_icon_name (self, g_value_get_string (value));
-      break;
-
-    case PROP_SHOW_PROGRESS:
-      gig_address_entry_set_show_progress (self, g_value_get_boolean (value));
       break;
 
     case PROP_PROGRESS_FRACTION:
@@ -477,29 +475,11 @@ gig_address_entry_class_init (GigAddressEntryClass *klass)
   widget_class->size_allocate = gig_address_entry_size_allocate;
   widget_class->grab_focus = gig_address_entry_grab_focus;
 
-  properties[PROP_SHOW_SEARCH_ICON] =
-      g_param_spec_boolean ("show-search-icon",
-                            NULL, NULL,
-                            TRUE,
-                            G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
-
-  properties[PROP_SHOW_CLEAR_ICON] =
-      g_param_spec_boolean ("show-clear-icon",
-                            NULL, NULL,
-                            FALSE,
-                            G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
-
   properties[PROP_SECURITY_LEVEL_ICON_NAME] =
       g_param_spec_string ("security-level-icon-name",
                            NULL, NULL,
                            NULL,
                            G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
-
-  properties[PROP_SHOW_PROGRESS] =
-      g_param_spec_boolean ("show-progress",
-                            NULL, NULL,
-                            FALSE,
-                            G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
 
   properties[PROP_PROGRESS_FRACTION] =
       g_param_spec_double ("progress-fraction",
@@ -539,11 +519,11 @@ gig_address_entry_class_init (GigAddressEntryClass *klass)
 static void
 gig_address_entry_init (GigAddressEntry *self)
 {
-  self->show_search_icon = TRUE;
-
   gtk_widget_init_template (GTK_WIDGET (self));
 
   gtk_editable_init_delegate (GTK_EDITABLE (self));
+
+  gig_address_entry_update_children (self);
 }
 
 static GtkEditable *
@@ -575,38 +555,8 @@ gig_address_entry_set_address (GigAddressEntry *self,
                                      self);
 
   gig_address_entry_set_is_modified (self, FALSE);
-}
 
-void
-gig_address_entry_set_show_search_icon (GigAddressEntry *self,
-                                        gboolean show)
-{
-  g_return_if_fail (GIG_IS_ADDRESS_ENTRY (self));
-
-  if (self->show_search_icon == show)
-    return;
-
-  self->show_search_icon = show;
-
-  gtk_widget_set_visible (GTK_WIDGET (self->find_icon), show);
-
-  g_object_notify_by_pspec (G_OBJECT (self), properties[PROP_SHOW_SEARCH_ICON]);
-}
-
-void
-gig_address_entry_set_show_clear_icon (GigAddressEntry *self,
-                                       gboolean show)
-{
-  g_return_if_fail (GIG_IS_ADDRESS_ENTRY (self));
-
-  if (self->show_clear_icon == show)
-    return;
-
-  self->show_clear_icon = show;
-
-  gtk_widget_set_visible (GTK_WIDGET (self->clear_icon), show);
-
-  g_object_notify_by_pspec (G_OBJECT (self), properties[PROP_SHOW_CLEAR_ICON]);
+  gig_address_entry_update_children (self);
 }
 
 void
@@ -619,25 +569,8 @@ gig_address_entry_set_security_level_icon_name (GigAddressEntry *self,
     return;
 
   gtk_image_set_from_icon_name (GTK_IMAGE (self->security_level_icon), icon_name);
-  gtk_widget_set_visible (GTK_WIDGET (self->security_level_icon), icon_name != NULL);
 
   g_object_notify_by_pspec (G_OBJECT (self), properties[PROP_SECURITY_LEVEL_ICON_NAME]);
-}
-
-void
-gig_address_entry_set_show_progress (GigAddressEntry *self,
-                                     gboolean show)
-{
-  g_return_if_fail (GIG_IS_ADDRESS_ENTRY (self));
-
-  if (self->show_progress == show)
-    return;
-
-  self->show_progress = show;
-
-  gtk_widget_set_visible (GTK_WIDGET (self->progress_bar), show);
-
-  g_object_notify_by_pspec (G_OBJECT (self), properties[PROP_SHOW_PROGRESS]);
 }
 
 void
@@ -654,6 +587,8 @@ gig_address_entry_set_progress_fraction (GigAddressEntry *self,
   self->progress_fraction = fraction;
 
   gtk_progress_bar_set_fraction (GTK_PROGRESS_BAR (self->progress_bar), fraction);
+
+  gig_address_entry_update_children (self);
 
   g_object_notify_by_pspec (G_OBJECT (self), properties[PROP_PROGRESS_FRACTION]);
 }
