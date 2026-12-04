@@ -24,6 +24,7 @@ template $GigAddressEntry: Gtk.Widget {
     Gtk.Text text {
         placeholder-text: "Search or enter website address";
         hexpand: true;
+        changed => $gig_address_entry_text_changed_cb() swapped;
         activate => $gig_address_entry_text_activate_cb() swapped;
     }
 

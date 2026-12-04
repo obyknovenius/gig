@@ -50,7 +50,7 @@ gig_address_bar_set_text (GigAddressBar *self,
                                    G_CALLBACK (gig_address_bar_entry_changed_cb),
                                    self);
 
-  gtk_editable_set_text (GTK_EDITABLE (self->entry), text ? text : "");
+  gig_address_entry_set_address (self->entry, text);
 
   gig_address_bar_update_attributes (self);
 

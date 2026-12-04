@@ -16,7 +16,9 @@ struct _GigAddressEntry
   gboolean show_progress;
   gdouble progress_fraction;
 
+  gboolean is_editing;
   gboolean is_focus;
+  gboolean is_modified;
 };
 
 static void gig_address_entry_editable_iface_init (GtkEditableInterface *iface);
@@ -43,12 +45,24 @@ enum
 static GParamSpec *properties[N_PROPS];
 static guint signals[N_SIGNALS];
 
-static gboolean
-gig_address_entry_is_focus (GigAddressEntry *self)
+static void
+gig_address_entry_set_is_editing (GigAddressEntry *self,
+                                  gboolean is_editing)
 {
   g_assert (GIG_IS_ADDRESS_ENTRY (self));
 
-  return self->is_focus;
+  if (self->is_editing == is_editing)
+    return;
+
+  self->is_editing = is_editing;
+}
+
+static void
+gig_address_entry_update_is_editing (GigAddressEntry *self)
+{
+  g_assert (GIG_IS_ADDRESS_ENTRY (self));
+
+  gig_address_entry_set_is_editing (self, self->is_focus || self->is_modified);
 }
 
 static void
@@ -61,6 +75,8 @@ gig_address_entry_set_is_focus (GigAddressEntry *self,
     return;
 
   self->is_focus = is_focus;
+
+  gig_address_entry_update_is_editing (self);
 }
 
 static void
@@ -80,6 +96,20 @@ gig_address_entry_update_is_focus (GigAddressEntry *self)
 }
 
 static void
+gig_address_entry_set_is_modified (GigAddressEntry *self,
+                                   gboolean is_modified)
+{
+  g_assert (GIG_IS_ADDRESS_ENTRY (self));
+
+  if (self->is_modified == is_modified)
+    return;
+
+  self->is_modified = is_modified;
+
+  gig_address_entry_update_is_editing (self);
+}
+
+static void
 gig_address_entry_notify_window_focus_widget_cb (GigAddressEntry *self,
                                                  GParamSpec *pspec,
                                                  GtkWindow *window)
@@ -90,10 +120,21 @@ gig_address_entry_notify_window_focus_widget_cb (GigAddressEntry *self,
 }
 
 static void
+gig_address_entry_text_changed_cb (GigAddressEntry *self,
+                                   GtkText *text)
+{
+  g_assert (GIG_IS_ADDRESS_ENTRY (self));
+
+  gig_address_entry_set_is_modified (self, TRUE);
+}
+
+static void
 gig_address_entry_text_activate_cb (GigAddressEntry *self,
                                     GtkText *text)
 {
   g_assert (GIG_IS_ADDRESS_ENTRY (self));
+
+  gig_address_entry_set_is_modified (self, FALSE);
 
   g_signal_emit (self, signals[ACTIVATE], 0);
 }
@@ -490,6 +531,7 @@ gig_address_entry_class_init (GigAddressEntryClass *klass)
   gtk_widget_class_bind_template_child (widget_class, GigAddressEntry, security_level_icon);
   gtk_widget_class_bind_template_child (widget_class, GigAddressEntry, progress_bar);
 
+  gtk_widget_class_bind_template_callback (widget_class, gig_address_entry_text_changed_cb);
   gtk_widget_class_bind_template_callback (widget_class, gig_address_entry_text_activate_cb);
   gtk_widget_class_bind_template_callback (widget_class, gig_address_entry_clear_released_cb);
 }
@@ -514,6 +556,25 @@ static void
 gig_address_entry_editable_iface_init (GtkEditableInterface *iface)
 {
   iface->get_delegate = gig_address_entry_get_delegate;
+}
+
+void
+gig_address_entry_set_address (GigAddressEntry *self,
+                               const gchar *address)
+{
+  g_return_if_fail (GIG_IS_ADDRESS_ENTRY (self));
+
+  g_signal_handlers_block_by_func (self->text,
+                                   G_CALLBACK (gig_address_entry_text_changed_cb),
+                                   self);
+
+  gtk_editable_set_text (GTK_EDITABLE (self->text), address ? address : "");
+
+  g_signal_handlers_unblock_by_func (self->text,
+                                     G_CALLBACK (gig_address_entry_text_changed_cb),
+                                     self);
+
+  gig_address_entry_set_is_modified (self, FALSE);
 }
 
 void

@@ -8,6 +8,9 @@ G_BEGIN_DECLS
 
 G_DECLARE_FINAL_TYPE (GigAddressEntry, gig_address_entry, GIG, ADDRESS_ENTRY, GtkWidget)
 
+void gig_address_entry_set_address (GigAddressEntry *self,
+                                    const gchar *address);
+
 void gig_address_entry_set_show_search_icon (GigAddressEntry *self,
                                              gboolean show);
 
