@@ -15,6 +15,8 @@ struct _GigAddressEntry
   gchar *security_level_icon_name;
   gboolean show_progress;
   gdouble progress_fraction;
+
+  gboolean is_focus;
 };
 
 static void gig_address_entry_editable_iface_init (GtkEditableInterface *iface);
@@ -40,6 +42,52 @@ enum
 
 static GParamSpec *properties[N_PROPS];
 static guint signals[N_SIGNALS];
+
+static gboolean
+gig_address_entry_is_focus (GigAddressEntry *self)
+{
+  g_assert (GIG_IS_ADDRESS_ENTRY (self));
+
+  return self->is_focus;
+}
+
+static void
+gig_address_entry_set_is_focus (GigAddressEntry *self,
+                                gboolean is_focus)
+{
+  g_assert (GIG_IS_ADDRESS_ENTRY (self));
+
+  if (self->is_focus == is_focus)
+    return;
+
+  self->is_focus = is_focus;
+}
+
+static void
+gig_address_entry_update_is_focus (GigAddressEntry *self)
+{
+  GtkRoot *root;
+  gboolean is_focus = FALSE;
+
+  g_assert (GIG_IS_ADDRESS_ENTRY (self));
+
+  root = gtk_widget_get_root (GTK_WIDGET (self));
+
+  if (GTK_IS_WINDOW (root))
+    is_focus = gtk_window_get_focus (GTK_WINDOW (root)) == GTK_WIDGET (self->text);
+
+  gig_address_entry_set_is_focus (self, is_focus);
+}
+
+static void
+gig_address_entry_notify_window_focus_widget_cb (GigAddressEntry *self,
+                                                 GParamSpec *pspec,
+                                                 GtkWindow *window)
+{
+  g_assert (GIG_IS_ADDRESS_ENTRY (self));
+
+  gig_address_entry_update_is_focus (self);
+}
 
 static void
 gig_address_entry_text_activate_cb (GigAddressEntry *self,
@@ -161,6 +209,50 @@ gig_address_entry_set_property (GObject *object,
     default:
       G_OBJECT_WARN_INVALID_PROPERTY_ID (object, prop_id, pspec);
     }
+}
+
+static void
+gig_address_entry_root (GtkWidget *widget)
+{
+  GigAddressEntry *self = GIG_ADDRESS_ENTRY (widget);
+  GtkRoot *root;
+
+  g_assert (GIG_IS_ADDRESS_ENTRY (self));
+
+  GTK_WIDGET_CLASS (gig_address_entry_parent_class)->root (widget);
+
+  root = gtk_widget_get_root (widget);
+
+  if (GTK_IS_WINDOW (root))
+    {
+      gig_address_entry_update_is_focus (self);
+
+      g_signal_connect_object (root,
+                               "notify::focus-widget",
+                               G_CALLBACK (gig_address_entry_notify_window_focus_widget_cb),
+                               self,
+                               G_CONNECT_SWAPPED);
+    }
+}
+
+static void
+gig_address_entry_unroot (GtkWidget *widget)
+{
+  GigAddressEntry *self = GIG_ADDRESS_ENTRY (widget);
+  GtkRoot *root;
+
+  g_assert (GIG_IS_ADDRESS_ENTRY (self));
+
+  root = gtk_widget_get_root (widget);
+
+  if (GTK_IS_WINDOW (root))
+    g_signal_handlers_disconnect_by_func (root,
+                                          gig_address_entry_notify_window_focus_widget_cb,
+                                          self);
+
+  gig_address_entry_set_is_focus (self, FALSE);
+
+  GTK_WIDGET_CLASS (gig_address_entry_parent_class)->unroot (widget);
 }
 
 static void
@@ -338,6 +430,8 @@ gig_address_entry_class_init (GigAddressEntryClass *klass)
   object_class->get_property = gig_address_entry_get_property;
   object_class->set_property = gig_address_entry_set_property;
 
+  widget_class->root = gig_address_entry_root;
+  widget_class->unroot = gig_address_entry_unroot;
   widget_class->measure = gig_address_entry_measure;
   widget_class->size_allocate = gig_address_entry_size_allocate;
   widget_class->grab_focus = gig_address_entry_grab_focus;
