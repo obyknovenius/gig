@@ -38,9 +38,10 @@ template $GigWindow: Adw.ApplicationWindow {
                 [title]
                 Adw.Clamp clamp {
                     hexpand: true;
+                    maximum-size: 860;
+                    tightening-threshold: 560;
                     margin-start: 34;
                     margin-end: 34;
-                    maximum-size: 1800;
 
                     $GigAddressBar address_bar {}
                 }
