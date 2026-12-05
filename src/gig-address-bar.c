@@ -124,30 +124,16 @@ gig_address_bar_update_attributes (GigAddressBar *self)
 }
 
 static void
-gig_address_bar_update_security_level_icon (GigAddressBar *self)
+gig_address_bar_update_security_level (GigAddressBar *self)
 {
-  const gchar *icon_name = NULL;
+  GigSecurityLevel security_level = GIG_SECURITY_LEVEL_UNKNOWN;
 
   g_assert (GIG_IS_ADDRESS_BAR (self));
 
   if (self->web_view)
-    {
-      switch (gig_web_view_get_connection_security_level (self->web_view))
-        {
-        case GIG_CONNECTION_SECURITY_LEVEL_SECURE:
-          icon_name = "channel-secure-symbolic";
-          break;
+    security_level = gig_web_view_get_security_level (self->web_view);
 
-        case GIG_CONNECTION_SECURITY_LEVEL_INSECURE:
-          icon_name = "channel-insecure-symbolic";
-          break;
-
-        default:
-          break;
-        }
-    }
-
-  gig_address_entry_set_security_level_icon_name (self->entry, icon_name);
+  gig_address_entry_set_security_level (self->entry, security_level);
 }
 
 static void
@@ -380,13 +366,13 @@ gig_address_bar_notify_web_view_estimated_load_progress_cb (GigAddressBar *self,
 }
 
 static void
-gig_address_bar_notify_web_view_connection_security_level_cb (GigAddressBar *self,
-                                                              GParamSpec *pspec,
-                                                              GigWebView *web_view)
+gig_address_bar_notify_web_view_security_level_cb (GigAddressBar *self,
+                                                   GParamSpec *pspec,
+                                                   GigWebView *web_view)
 {
   g_assert (GIG_IS_ADDRESS_BAR (self));
 
-  gig_address_bar_update_security_level_icon (self);
+  gig_address_bar_update_security_level (self);
 }
 
 static void
@@ -535,8 +521,8 @@ gig_address_bar_init (GigAddressBar *self)
                                  G_CONNECT_SWAPPED);
 
   g_signal_group_connect_object (self->web_view_signals,
-                                 "notify::connection-security-level",
-                                 G_CALLBACK (gig_address_bar_notify_web_view_connection_security_level_cb),
+                                 "notify::security-level",
+                                 G_CALLBACK (gig_address_bar_notify_web_view_security_level_cb),
                                  self,
                                  G_CONNECT_SWAPPED);
 }
@@ -563,7 +549,7 @@ gig_address_bar_set_web_view (GigAddressBar *self,
 
   gig_address_bar_reset (self);
 
-  gig_address_bar_update_security_level_icon (self);
+  gig_address_bar_update_security_level (self);
   gig_address_bar_update_progress (self);
 }
 

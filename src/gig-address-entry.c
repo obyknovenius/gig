@@ -1,5 +1,7 @@
 #include "gig-address-entry.h"
 
+#include "gig-enums.h"
+
 struct _GigAddressEntry
 {
   GtkWidget parent_instance;
@@ -10,7 +12,7 @@ struct _GigAddressEntry
   GtkImage *security_level_icon;
   GtkProgressBar *progress_bar;
 
-  gchar *security_level_icon_name;
+  GigSecurityLevel security_level;
   gdouble progress_fraction;
 
   gboolean is_editing;
@@ -25,7 +27,7 @@ G_DEFINE_FINAL_TYPE_WITH_CODE (GigAddressEntry, gig_address_entry, GTK_TYPE_WIDG
 enum
 {
   PROP_0,
-  PROP_SECURITY_LEVEL_ICON_NAME,
+  PROP_SECURITY_LEVEL,
   PROP_PROGRESS_FRACTION,
   N_PROPS,
 };
@@ -181,8 +183,6 @@ gig_address_entry_dispose (GObject *object)
 
   g_assert (GIG_IS_ADDRESS_ENTRY (self));
 
-  g_clear_pointer (&self->security_level_icon_name, g_free);
-
   if (self->text)
     gtk_editable_finish_delegate (GTK_EDITABLE (self));
 
@@ -209,8 +209,8 @@ gig_address_entry_get_property (GObject *object,
 
   switch (prop_id)
     {
-    case PROP_SECURITY_LEVEL_ICON_NAME:
-      g_value_set_string (value, self->security_level_icon_name);
+    case PROP_SECURITY_LEVEL:
+      g_value_set_enum (value, self->security_level);
       return;
 
     case PROP_PROGRESS_FRACTION:
@@ -237,8 +237,8 @@ gig_address_entry_set_property (GObject *object,
 
   switch (prop_id)
     {
-    case PROP_SECURITY_LEVEL_ICON_NAME:
-      gig_address_entry_set_security_level_icon_name (self, g_value_get_string (value));
+    case PROP_SECURITY_LEVEL:
+      gig_address_entry_set_security_level (self, g_value_get_enum (value));
       break;
 
     case PROP_PROGRESS_FRACTION:
@@ -475,11 +475,12 @@ gig_address_entry_class_init (GigAddressEntryClass *klass)
   widget_class->size_allocate = gig_address_entry_size_allocate;
   widget_class->grab_focus = gig_address_entry_grab_focus;
 
-  properties[PROP_SECURITY_LEVEL_ICON_NAME] =
-      g_param_spec_string ("security-level-icon-name",
-                           NULL, NULL,
-                           NULL,
-                           G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
+  properties[PROP_SECURITY_LEVEL] =
+      g_param_spec_enum ("security-level",
+                         NULL, NULL,
+                         GIG_TYPE_SECURITY_LEVEL,
+                         GIG_SECURITY_LEVEL_UNKNOWN,
+                         G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
 
   properties[PROP_PROGRESS_FRACTION] =
       g_param_spec_double ("progress-fraction",
@@ -560,17 +561,35 @@ gig_address_entry_set_address (GigAddressEntry *self,
 }
 
 void
-gig_address_entry_set_security_level_icon_name (GigAddressEntry *self,
-                                                const gchar *icon_name)
+gig_address_entry_set_security_level (GigAddressEntry *self,
+                                      GigSecurityLevel security_level)
 {
+  const gchar *icon_name = NULL;
+
   g_return_if_fail (GIG_IS_ADDRESS_ENTRY (self));
 
-  if (!g_set_str (&self->security_level_icon_name, icon_name))
+  if (self->security_level == security_level)
     return;
+
+  self->security_level = security_level;
+
+  switch (security_level)
+    {
+    case GIG_SECURITY_LEVEL_SECURE:
+      icon_name = "channel-secure-symbolic";
+      break;
+
+    case GIG_SECURITY_LEVEL_INSECURE:
+      icon_name = "channel-insecure-symbolic";
+      break;
+
+    default:
+      break;
+    }
 
   gtk_image_set_from_icon_name (GTK_IMAGE (self->security_level_icon), icon_name);
 
-  g_object_notify_by_pspec (G_OBJECT (self), properties[PROP_SECURITY_LEVEL_ICON_NAME]);
+  g_object_notify_by_pspec (G_OBJECT (self), properties[PROP_SECURITY_LEVEL]);
 }
 
 void

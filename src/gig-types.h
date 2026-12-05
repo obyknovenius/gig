@@ -20,4 +20,18 @@ typedef struct _GigTab GigTab;
 typedef struct _GigWebView GigWebView;
 typedef struct _GigWindow GigWindow;
 
+typedef enum _GigOpenDisposition
+{
+  GIG_OPEN_DISPOSITION_NEW_FOREGROUND_TAB,
+  GIG_OPEN_DISPOSITION_NEW_BACKGROUND_TAB,
+  GIG_OPEN_DISPOSITION_NEW_WINDOW,
+} GigOpenDisposition;
+
+typedef enum _GigSecurityLevel
+{
+  GIG_SECURITY_LEVEL_UNKNOWN,
+  GIG_SECURITY_LEVEL_INSECURE,
+  GIG_SECURITY_LEVEL_SECURE
+} GigSecurityLevel;
+
 G_END_DECLS

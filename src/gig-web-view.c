@@ -1,6 +1,7 @@
 #include "gig-web-view.h"
 
 #include "gig-application.h"
+#include "gig-enums.h"
 
 #include "history/gig-history-service.h"
 
@@ -10,52 +11,34 @@ struct _GigWebView
 
   gchar *pending_uri;
 
-  GigConnectionSecurityLevel connection_security_level;
+  GigSecurityLevel security_level;
 };
 
 G_DEFINE_FINAL_TYPE (GigWebView, gig_web_view, WEBKIT_TYPE_WEB_VIEW)
-
-GType
-gig_connection_security_level_get_type (void)
-{
-  static GType type_id = 0;
-
-  static const GEnumValue values[] = {
-    { GIG_CONNECTION_SECURITY_LEVEL_TBD, "GIG_CONNECTION_SECURITY_LEVEL_TBD", "tbd" },
-    { GIG_CONNECTION_SECURITY_LEVEL_INSECURE, "GIG_CONNECTION_SECURITY_LEVEL_INSECURE", "insecure" },
-    { GIG_CONNECTION_SECURITY_LEVEL_SECURE, "GIG_CONNECTION_SECURITY_LEVEL_SECURE", "secure" },
-    { 0 }
-  };
-
-  if (G_UNLIKELY (!type_id))
-    type_id = g_enum_register_static ("GigConnectionSecurityLevel", values);
-
-  return type_id;
-}
 
 enum
 {
   PROP_0,
   PROP_PENDING_URI,
   PROP_DISPLAY_URI,
-  PROP_CONNECTION_SECURITY_LEVEL,
+  PROP_SECURITY_LEVEL,
   N_PROPS
 };
 
 static GParamSpec *properties[N_PROPS];
 
 static void
-gig_web_view_set_connection_security_level (GigWebView *self,
-                                            GigConnectionSecurityLevel connection_security_level)
+gig_web_view_set_security_level (GigWebView *self,
+                                 GigSecurityLevel security_level)
 {
   g_assert (GIG_IS_WEB_VIEW (self));
 
-  if (self->connection_security_level == connection_security_level)
+  if (self->security_level == security_level)
     return;
 
-  self->connection_security_level = connection_security_level;
+  self->security_level = security_level;
 
-  g_object_notify_by_pspec (G_OBJECT (self), properties[PROP_CONNECTION_SECURITY_LEVEL]);
+  g_object_notify_by_pspec (G_OBJECT (self), properties[PROP_SECURITY_LEVEL]);
 }
 
 static void
@@ -128,9 +111,9 @@ gig_web_view_web_view_load_changed_cb (GigWebView *self,
         GTlsCertificateFlags tls_errors = 0;
 
         if (webkit_web_view_get_tls_info (web_view, &certificate, &tls_errors) && tls_errors == 0)
-          gig_web_view_set_connection_security_level (self, GIG_CONNECTION_SECURITY_LEVEL_SECURE);
+          gig_web_view_set_security_level (self, GIG_SECURITY_LEVEL_SECURE);
         else
-          gig_web_view_set_connection_security_level (self, GIG_CONNECTION_SECURITY_LEVEL_INSECURE);
+          gig_web_view_set_security_level (self, GIG_SECURITY_LEVEL_INSECURE);
 
         gig_web_view_record_visit (self);
         break;
@@ -243,8 +226,8 @@ gig_web_view_get_property (GObject *object,
       g_value_set_string (value, gig_web_view_get_display_uri (self));
       break;
 
-    case PROP_CONNECTION_SECURITY_LEVEL:
-      g_value_set_enum (value, gig_web_view_get_connection_security_level (self));
+    case PROP_SECURITY_LEVEL:
+      g_value_set_enum (value, gig_web_view_get_security_level (self));
       break;
 
     default:
@@ -274,11 +257,11 @@ gig_web_view_class_init (GigWebViewClass *klass)
                            NULL,
                            G_PARAM_READABLE | G_PARAM_STATIC_STRINGS);
 
-  properties[PROP_CONNECTION_SECURITY_LEVEL] =
-      g_param_spec_enum ("connection-security-level",
+  properties[PROP_SECURITY_LEVEL] =
+      g_param_spec_enum ("security-level",
                          NULL, NULL,
-                         GIG_TYPE_CONNECTION_SECURITY_LEVEL,
-                         GIG_CONNECTION_SECURITY_LEVEL_TBD,
+                         GIG_TYPE_SECURITY_LEVEL,
+                         GIG_SECURITY_LEVEL_UNKNOWN,
                          G_PARAM_READABLE | G_PARAM_STATIC_STRINGS);
 
   g_object_class_install_properties (object_class, N_PROPS, properties);
@@ -287,7 +270,7 @@ gig_web_view_class_init (GigWebViewClass *klass)
 static void
 gig_web_view_init (GigWebView *self)
 {
-  self->connection_security_level = GIG_CONNECTION_SECURITY_LEVEL_TBD;
+  self->security_level = GIG_SECURITY_LEVEL_UNKNOWN;
 }
 
 WebKitSettings *
@@ -379,10 +362,10 @@ gig_web_view_get_display_uri (GigWebView *self)
   return self->pending_uri;
 }
 
-GigConnectionSecurityLevel
-gig_web_view_get_connection_security_level (GigWebView *self)
+GigSecurityLevel
+gig_web_view_get_security_level (GigWebView *self)
 {
-  g_return_val_if_fail (GIG_IS_WEB_VIEW (self), GIG_CONNECTION_SECURITY_LEVEL_TBD);
+  g_return_val_if_fail (GIG_IS_WEB_VIEW (self), GIG_SECURITY_LEVEL_UNKNOWN);
 
-  return self->connection_security_level;
+  return self->security_level;
 }

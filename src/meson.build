@@ -5,7 +5,6 @@ gig_sources = [
   'gig-find-bar.c',
   'gig-find-entry.c',
   'gig-floating-bar.c',
-  'gig-open-disposition.c',
   'gig-settings.c',
   'gig-tab.c',
   'gig-uri-utils.c',
@@ -17,6 +16,15 @@ gig_sources = [
   'history/gig-history-visit.c',
   'main.c',
 ]
+
+gig_enum_headers = [
+  'gig-types.h',
+]
+
+gig_sources += gnome.mkenums_simple(
+  'gig-enums',
+  sources: gig_enum_headers,
+)
 
 blueprints = custom_target(
   'blueprints',

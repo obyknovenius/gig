@@ -4,7 +4,6 @@
 
 #include "gig-address-bar-private.h"
 #include "gig-application.h"
-#include "gig-open-disposition.h"
 #include "gig-settings.h"
 #include "gig-tab.h"
 #include "gig-web-view.h"

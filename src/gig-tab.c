@@ -4,7 +4,7 @@
 
 #include "gig-find-bar.h"
 #include "gig-floating-bar.h"
-#include "gig-open-disposition.h"
+#include "gig-enums.h"
 #include "gig-web-view.h"
 #include "gig-webkit-context-menu-utils.h"
 

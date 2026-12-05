@@ -11,8 +11,8 @@ G_DECLARE_FINAL_TYPE (GigAddressEntry, gig_address_entry, GIG, ADDRESS_ENTRY, Gt
 void gig_address_entry_set_address (GigAddressEntry *self,
                                     const gchar *address);
 
-void gig_address_entry_set_security_level_icon_name (GigAddressEntry *self,
-                                                     const gchar *icon_name);
+void gig_address_entry_set_security_level (GigAddressEntry *self,
+                                           GigSecurityLevel level);
 
 void gig_address_entry_set_progress_fraction (GigAddressEntry *self,
                                               gdouble fraction);
