@@ -27,8 +27,6 @@ struct _GigAddressBar
 
 G_DEFINE_FINAL_TYPE (GigAddressBar, gig_address_bar, GTK_TYPE_WIDGET)
 
-static void gig_address_bar_update_attributes (GigAddressBar *self);
-
 static void gig_address_bar_update_progress (GigAddressBar *self);
 
 static void gig_address_bar_update_suggestions (GigAddressBar *self);
@@ -46,9 +44,7 @@ gig_address_bar_set_text (GigAddressBar *self,
                                    G_CALLBACK (gig_address_bar_entry_changed_cb),
                                    self);
 
-  gig_address_entry_set_address (self->entry, text);
-
-  gig_address_bar_update_attributes (self);
+  gig_address_entry_set_uri (self->entry, text);
 
   g_signal_handlers_unblock_by_func (self->entry,
                                      G_CALLBACK (gig_address_bar_entry_changed_cb),
@@ -66,7 +62,6 @@ gig_address_bar_set_editing (GigAddressBar *self,
 
   self->editing = editing;
 
-  gig_address_bar_update_attributes (self);
   gig_address_bar_update_suggestions (self);
 }
 
@@ -80,47 +75,6 @@ gig_address_bar_set_modified (GigAddressBar *self,
     return;
 
   self->modified = modified;
-
-  gig_address_bar_update_attributes (self);
-}
-
-static void
-gig_address_bar_update_attributes (GigAddressBar *self)
-{
-  const gchar *text;
-
-  g_assert (GIG_IS_ADDRESS_BAR (self));
-
-  text = gtk_editable_get_text (GTK_EDITABLE (self->entry));
-
-  if (self->editing || self->modified || text[0] == '\0')
-    gig_address_entry_set_attributes (self->entry, NULL);
-  else
-    {
-      g_autoptr (PangoAttrList) attrs = pango_attr_list_new ();
-      PangoAttribute *attr;
-      GdkRGBA color;
-      gfloat dim_opacity = 0.55;
-      g_autofree gchar *domain = NULL;
-      guint start_index = 0, end_index = 0;
-
-      gtk_widget_get_color (GTK_WIDGET (self->entry), &color);
-
-      attr = pango_attr_foreground_alpha_new (
-          CLAMP (color.alpha * dim_opacity * 65535. + 0.5, 0, 65535));
-      pango_attr_list_insert (attrs, attr);
-
-      domain = gig_get_base_domain (text, &start_index, &end_index);
-      if (domain)
-        {
-          attr = pango_attr_foreground_alpha_new (0);
-          attr->start_index = start_index;
-          attr->end_index = end_index;
-          pango_attr_list_insert (attrs, attr);
-        }
-
-      gig_address_entry_set_attributes (self->entry, attrs);
-    }
 }
 
 static void
@@ -445,19 +399,6 @@ gig_address_bar_grab_focus (GtkWidget *widget)
 }
 
 static void
-gig_address_bar_css_changed (GtkWidget *widget,
-                             GtkCssStyleChange *change)
-{
-  GigAddressBar *self = (GigAddressBar *) widget;
-
-  g_assert (GIG_IS_ADDRESS_BAR (self));
-
-  GTK_WIDGET_CLASS (gig_address_bar_parent_class)->css_changed (widget, change);
-
-  gig_address_bar_update_attributes (self);
-}
-
-static void
 gig_address_bar_class_init (GigAddressBarClass *klass)
 {
   GObjectClass *object_class = G_OBJECT_CLASS (klass);
@@ -469,7 +410,6 @@ gig_address_bar_class_init (GigAddressBarClass *klass)
   widget_class->measure = gig_address_bar_measure;
   widget_class->size_allocate = gig_address_bar_size_allocate;
   widget_class->grab_focus = gig_address_bar_grab_focus;
-  widget_class->css_changed = gig_address_bar_css_changed;
 
   gtk_widget_class_set_template_from_resource (widget_class, "/com/github/obyknovenius/Gig/gig-address-bar.ui");
 

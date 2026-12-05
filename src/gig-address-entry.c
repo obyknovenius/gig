@@ -1,6 +1,7 @@
 #include "gig-address-entry.h"
 
 #include "gig-enums.h"
+#include "gig-uri-utils.h"
 
 struct _GigAddressEntry
 {
@@ -11,6 +12,9 @@ struct _GigAddressEntry
   GtkImage *clear_icon;
   GtkImage *security_level_icon;
   GtkProgressBar *progress_bar;
+
+  gchar *uri;
+  PangoAttrList *attributes;
 
   GigSecurityLevel security_level;
   gdouble progress_fraction;
@@ -44,6 +48,50 @@ static guint signals[N_SIGNALS];
 static void gig_address_entry_update_children (GigAddressEntry *self);
 
 static void
+gig_address_entry_update_attributes (GigAddressEntry *self)
+{
+  g_autoptr (PangoAttrList) attributes = NULL;
+
+  g_assert (GIG_IS_ADDRESS_ENTRY (self));
+
+  if (self->uri && self->uri[0] != '\0')
+    {
+      PangoAttribute *attribute;
+      GdkRGBA color;
+      gfloat dim_opacity = 0.55;
+      g_autofree gchar *domain = NULL;
+      guint start_index = 0, end_index = 0;
+
+      attributes = pango_attr_list_new ();
+
+      gtk_widget_get_color (GTK_WIDGET (self), &color);
+      attribute = pango_attr_foreground_alpha_new (
+          CLAMP (color.alpha * dim_opacity * 65535. + 0.5, 0, 65535));
+      pango_attr_list_insert (attributes, attribute);
+
+      domain = gig_get_base_domain (self->uri, &start_index, &end_index);
+      if (domain)
+        {
+          attribute = pango_attr_foreground_alpha_new (0);
+          attribute->start_index = start_index;
+          attribute->end_index = end_index;
+          pango_attr_list_insert (attributes, attribute);
+        }
+    }
+
+  g_clear_pointer (&self->attributes, pango_attr_list_unref);
+  self->attributes = g_steal_pointer (&attributes);
+}
+
+static void
+gig_address_entry_apply_attributes (GigAddressEntry *self)
+{
+  g_assert (GIG_IS_ADDRESS_ENTRY (self));
+
+  gtk_text_set_attributes (self->text, self->is_editing ? NULL : self->attributes);
+}
+
+static void
 gig_address_entry_set_is_editing (GigAddressEntry *self,
                                   gboolean is_editing)
 {
@@ -54,6 +102,7 @@ gig_address_entry_set_is_editing (GigAddressEntry *self,
 
   self->is_editing = is_editing;
 
+  gig_address_entry_apply_attributes (self);
   gig_address_entry_update_children (self);
 }
 
@@ -158,8 +207,6 @@ gig_address_entry_text_activate_cb (GigAddressEntry *self,
 {
   g_assert (GIG_IS_ADDRESS_ENTRY (self));
 
-  gig_address_entry_set_is_modified (self, FALSE);
-
   g_signal_emit (self, signals[ACTIVATE], 0);
 }
 
@@ -192,6 +239,19 @@ gig_address_entry_dispose (GObject *object)
     gtk_widget_unparent (child);
 
   G_OBJECT_CLASS (gig_address_entry_parent_class)->dispose (object);
+}
+
+static void
+gig_address_entry_finalize (GObject *object)
+{
+  GigAddressEntry *self = GIG_ADDRESS_ENTRY (object);
+
+  g_assert (GIG_IS_ADDRESS_ENTRY (self));
+
+  g_clear_pointer (&self->uri, g_free);
+  g_clear_pointer (&self->attributes, pango_attr_list_unref);
+
+  G_OBJECT_CLASS (gig_address_entry_parent_class)->finalize (object);
 }
 
 static void
@@ -460,12 +520,27 @@ gig_address_entry_grab_focus (GtkWidget *widget)
 }
 
 static void
+gig_address_entry_css_changed (GtkWidget *widget,
+                               GtkCssStyleChange *change)
+{
+  GigAddressEntry *self = (GigAddressEntry *) widget;
+
+  g_assert (GIG_IS_ADDRESS_ENTRY (self));
+
+  GTK_WIDGET_CLASS (gig_address_entry_parent_class)->css_changed (widget, change);
+
+  gig_address_entry_update_attributes (self);
+  gig_address_entry_apply_attributes (self);
+}
+
+static void
 gig_address_entry_class_init (GigAddressEntryClass *klass)
 {
   GObjectClass *object_class = G_OBJECT_CLASS (klass);
   GtkWidgetClass *widget_class = GTK_WIDGET_CLASS (klass);
 
   object_class->dispose = gig_address_entry_dispose;
+  object_class->finalize = gig_address_entry_finalize;
   object_class->get_property = gig_address_entry_get_property;
   object_class->set_property = gig_address_entry_set_property;
 
@@ -474,6 +549,7 @@ gig_address_entry_class_init (GigAddressEntryClass *klass)
   widget_class->measure = gig_address_entry_measure;
   widget_class->size_allocate = gig_address_entry_size_allocate;
   widget_class->grab_focus = gig_address_entry_grab_focus;
+  widget_class->css_changed = gig_address_entry_css_changed;
 
   properties[PROP_SECURITY_LEVEL] =
       g_param_spec_enum ("security-level",
@@ -540,23 +616,28 @@ gig_address_entry_editable_iface_init (GtkEditableInterface *iface)
 }
 
 void
-gig_address_entry_set_address (GigAddressEntry *self,
-                               const gchar *address)
+gig_address_entry_set_uri (GigAddressEntry *self,
+                           const gchar *uri)
 {
   g_return_if_fail (GIG_IS_ADDRESS_ENTRY (self));
+
+  g_set_str (&self->uri, uri);
 
   g_signal_handlers_block_by_func (self->text,
                                    G_CALLBACK (gig_address_entry_text_changed_cb),
                                    self);
 
-  gtk_editable_set_text (GTK_EDITABLE (self->text), address ? address : "");
+  gtk_editable_set_text (GTK_EDITABLE (self->text), uri ? uri : "");
 
   g_signal_handlers_unblock_by_func (self->text,
                                      G_CALLBACK (gig_address_entry_text_changed_cb),
                                      self);
 
+  gig_address_entry_update_attributes (self);
+
   gig_address_entry_set_is_modified (self, FALSE);
 
+  gig_address_entry_apply_attributes (self);
   gig_address_entry_update_children (self);
 }
 
@@ -610,21 +691,4 @@ gig_address_entry_set_progress_fraction (GigAddressEntry *self,
   gig_address_entry_update_children (self);
 
   g_object_notify_by_pspec (G_OBJECT (self), properties[PROP_PROGRESS_FRACTION]);
-}
-
-PangoAttrList *
-gig_address_entry_get_attributes (GigAddressEntry *self)
-{
-  g_return_val_if_fail (GIG_IS_ADDRESS_ENTRY (self), NULL);
-
-  return gtk_text_get_attributes (GTK_TEXT (self->text));
-}
-
-void
-gig_address_entry_set_attributes (GigAddressEntry *self,
-                                  PangoAttrList *attrs)
-{
-  g_return_if_fail (GIG_IS_ADDRESS_ENTRY (self));
-
-  gtk_text_set_attributes (GTK_TEXT (self->text), attrs);
 }

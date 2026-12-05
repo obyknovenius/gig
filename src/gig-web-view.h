@@ -1,7 +1,5 @@
 #pragma once
 
-#include <webkit/webkit.h>
-
 #include "gig-types.h"
 
 G_BEGIN_DECLS
