@@ -159,6 +159,20 @@ gig_address_entry_set_is_modified (GigAddressEntry *self,
 }
 
 static void
+gig_address_entry_update_is_modified (GigAddressEntry *self)
+{
+  const gchar *uri;
+  const gchar *text;
+
+  g_assert (GIG_IS_ADDRESS_ENTRY (self));
+
+  uri = self->uri ? self->uri : "";
+  text = gtk_editable_get_text (GTK_EDITABLE (self->text));
+
+  gig_address_entry_set_is_modified (self, g_strcmp0 (uri, text) != 0);
+}
+
+static void
 gig_address_entry_update_children (GigAddressEntry *self)
 {
   gboolean has_text;
@@ -196,7 +210,7 @@ gig_address_entry_text_changed_cb (GigAddressEntry *self,
 {
   g_assert (GIG_IS_ADDRESS_ENTRY (self));
 
-  gig_address_entry_set_is_modified (self, TRUE);
+  gig_address_entry_update_is_modified (self);
 
   gig_address_entry_update_children (self);
 }
@@ -622,20 +636,10 @@ gig_address_entry_set_uri (GigAddressEntry *self,
   g_return_if_fail (GIG_IS_ADDRESS_ENTRY (self));
 
   g_set_str (&self->uri, uri);
-
-  g_signal_handlers_block_by_func (self->text,
-                                   G_CALLBACK (gig_address_entry_text_changed_cb),
-                                   self);
-
-  gtk_editable_set_text (GTK_EDITABLE (self->text), uri ? uri : "");
-
-  g_signal_handlers_unblock_by_func (self->text,
-                                     G_CALLBACK (gig_address_entry_text_changed_cb),
-                                     self);
-
   gig_address_entry_update_attributes (self);
 
-  gig_address_entry_set_is_modified (self, FALSE);
+  gtk_editable_set_text (GTK_EDITABLE (self->text), uri ? uri : "");
+  gig_address_entry_update_is_modified (self);
 
   gig_address_entry_apply_attributes (self);
   gig_address_entry_update_children (self);
