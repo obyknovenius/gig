@@ -16,6 +16,80 @@ cleanup:
   - /include
   - /lib/pkgconfig
 modules:
+  - name: corefonts
+    buildsystem: simple
+    build-commands:
+      - install -Dm755 apply_extra /app/bin/apply_extra
+      - install -Dm644 local.conf /app/etc/fonts/local.conf
+    sources:
+      - type: script
+        dest-filename: apply_extra
+        commands:
+          - for f in *.exe; do bsdtar -xf "$f"; done
+          - find . -type f ! -iname '*.ttf' -delete
+      - type: inline
+        dest-filename: local.conf
+        contents: |
+          <?xml version="1.0"?>
+          <!DOCTYPE fontconfig SYSTEM "urn:fontconfig:fonts.dtd">
+          <fontconfig>
+            <dir>/app/extra</dir>
+          </fontconfig>
+      - type: extra-data
+        filename: andale32.exe
+        url: https://downloads.sourceforge.net/corefonts/andale32.exe
+        sha256: 0524fe42951adc3a7eb870e32f0920313c71f170c859b5f770d82b4ee111e970
+        size: 198384
+      - type: extra-data
+        filename: arial32.exe
+        url: https://downloads.sourceforge.net/corefonts/arial32.exe
+        sha256: 85297a4d146e9c87ac6f74822734bdee5f4b2a722d7eaa584b7f2cbf76f478f6
+        size: 554208
+      - type: extra-data
+        filename: arialb32.exe
+        url: https://downloads.sourceforge.net/corefonts/arialb32.exe
+        sha256: a425f0ffb6a1a5ede5b979ed6177f4f4f4fdef6ae7c302a7b7720ef332fec0a8
+        size: 168176
+      - type: extra-data
+        filename: comic32.exe
+        url: https://downloads.sourceforge.net/corefonts/comic32.exe
+        sha256: 9c6df3feefde26d4e41d4a4fe5db2a89f9123a772594d7f59afd062625cd204e
+        size: 246008
+      - type: extra-data
+        filename: courie32.exe
+        url: https://downloads.sourceforge.net/corefonts/courie32.exe
+        sha256: bb511d861655dde879ae552eb86b134d6fae67cb58502e6ff73ec5d9151f3384
+        size: 646368
+      - type: extra-data
+        filename: georgi32.exe
+        url: https://downloads.sourceforge.net/corefonts/georgi32.exe
+        sha256: 2c2c7dcda6606ea5cf08918fb7cd3f3359e9e84338dc690013f20cd42e930301
+        size: 392440
+      - type: extra-data
+        filename: impact32.exe
+        url: https://downloads.sourceforge.net/corefonts/impact32.exe
+        sha256: 6061ef3b7401d9642f5dfdb5f2b376aa14663f6275e60a51207ad4facf2fccfb
+        size: 173288
+      - type: extra-data
+        filename: times32.exe
+        url: https://downloads.sourceforge.net/corefonts/times32.exe
+        sha256: db56595ec6ef5d3de5c24994f001f03b2a13e37cee27bc25c58f6f43e8f807ab
+        size: 661728
+      - type: extra-data
+        filename: trebuc32.exe
+        url: https://downloads.sourceforge.net/corefonts/trebuc32.exe
+        sha256: 5a690d9bb8510be1b8b4fe49f1f2319651fe51bbe54775ddddd8ef0bd07fdac9
+        size: 357200
+      - type: extra-data
+        filename: verdan32.exe
+        url: https://downloads.sourceforge.net/corefonts/verdan32.exe
+        sha256: c1cb61255e363166794e47664e2f21af8e3a26cb6346eb8d2ae2fa85dd5aad96
+        size: 351992
+      - type: extra-data
+        filename: webdin32.exe
+        url: https://downloads.sourceforge.net/corefonts/webdin32.exe
+        sha256: 64595b5abc1080fba8610c5c34fab5863408e806aafe84653ca8575bed17d75a
+        size: 185072
   - name: gig
     buildsystem: meson
     sources:
