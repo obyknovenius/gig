@@ -19,7 +19,7 @@
 	],
 	"mounts": [
 		"type=bind,source=${localEnv:XDG_RUNTIME_DIR},target=${localEnv:XDG_RUNTIME_DIR}",
-		"type=bind,source=/usr/share/fonts,target=/usr/share/fonts,readonly",
+		"type=bind,source=/usr/share/fonts,target=/run/host/fonts,readonly",
 		"type=bind,source=/usr/share/icons,target=/usr/share/icons,readonly",
 		"type=tmpfs,target=/tmp,tmpfs-mode=1777",
 		"type=bind,source=${localWorkspaceFolder}/.devcontainer/claude,target=/home/${localEnv:USER}/.claude"

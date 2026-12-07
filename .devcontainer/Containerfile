@@ -1,5 +1,7 @@
 FROM quay.io/gnome_infrastructure/gnome-build-meta:sdk-51
 
+COPY local.conf /etc/fonts/local.conf
+
 RUN mkdir -p /usr/local/share/fonts/corefonts && \
     cd /usr/local/share/fonts/corefonts && \
     curl -fsSL --retry 3 --parallel --remote-name-all \
