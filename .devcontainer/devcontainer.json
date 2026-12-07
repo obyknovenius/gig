@@ -29,7 +29,8 @@
 		"XDG_DATA_DIRS": "/usr/local/share:/usr/share:/run/host/share",
 		"XDG_RUNTIME_DIR": "${localEnv:XDG_RUNTIME_DIR}",
 		"DISPLAY": "${localEnv:DISPLAY}",
-		"WAYLAND_DISPLAY": "${localEnv:WAYLAND_DISPLAY}"
+		"WAYLAND_DISPLAY": "${localEnv:WAYLAND_DISPLAY}",
+		"WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS": "1"
 	},
 	"customizations": {
 		"vscode": {
