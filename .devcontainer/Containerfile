@@ -1,5 +1,13 @@
 FROM quay.io/gnome_infrastructure/gnome-build-meta:sdk-51
 
+RUN mkdir -p /usr/local/share/fonts/corefonts && \
+    cd /usr/local/share/fonts/corefonts && \
+    curl -fsSL --retry 3 --parallel --remote-name-all \
+        "https://downloads.sourceforge.net/corefonts/{andale32,arial32,arialb32,comic32,courie32,georgi32,impact32,times32,trebuc32,verdan32,webdin32}.exe" && \
+    for f in *.exe; do bsdtar -xf "$f" || exit; done && \
+    find . -type f ! -iname '*.ttf' -delete && \
+    fc-cache -f "$PWD"
+
 ARG USERNAME
 
 RUN useradd --create-home --groups wheel "$USERNAME"
