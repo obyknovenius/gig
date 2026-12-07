@@ -16,25 +16,41 @@ cleanup:
   - /include
   - /lib/pkgconfig
 modules:
+  - name: noto
+    buildsystem: simple
+    build-commands:
+      - install -Dm644 -t /app/share/fonts/noto *.ttf
+    sources:
+      - type: file
+        url: https://raw.githubusercontent.com/notofonts/notofonts.github.io/28b15b4b43b7bed62b5cf6e6b0b5ff5846270535/fonts/NotoSans/unhinted/variable-ttf/NotoSans%5Bwdth%2Cwght%5D.ttf
+        dest-filename: NotoSans[wdth,wght].ttf
+        sha256: 511cc04b442ffcc3b24d65c2cc780bdffaf482b20ba0aebdc8f27b37017ff0f5
+      - type: file
+        url: https://raw.githubusercontent.com/notofonts/notofonts.github.io/28b15b4b43b7bed62b5cf6e6b0b5ff5846270535/fonts/NotoSans/unhinted/variable-ttf/NotoSans-Italic%5Bwdth%2Cwght%5D.ttf
+        dest-filename: NotoSans-Italic[wdth,wght].ttf
+        sha256: 0c9c7620381d710ac16269b1f1756f9ee05fa4c3bf7293ff04ef6723fcddbe9f
+      - type: file
+        url: https://raw.githubusercontent.com/notofonts/notofonts.github.io/28b15b4b43b7bed62b5cf6e6b0b5ff5846270535/fonts/NotoSerif/unhinted/variable-ttf/NotoSerif%5Bwdth%2Cwght%5D.ttf
+        dest-filename: NotoSerif[wdth,wght].ttf
+        sha256: 8918809882ffe61eb32baf3f4b3420fda6c022f2219b1b0272755d70ecabc7de
+      - type: file
+        url: https://raw.githubusercontent.com/notofonts/notofonts.github.io/28b15b4b43b7bed62b5cf6e6b0b5ff5846270535/fonts/NotoSerif/unhinted/variable-ttf/NotoSerif-Italic%5Bwdth%2Cwght%5D.ttf
+        dest-filename: NotoSerif-Italic[wdth,wght].ttf
+        sha256: e5c3ade5b59b3af8c48c24915580cab99f083bd728a81c343741fc09a0c76c9f
+      - type: file
+        url: https://raw.githubusercontent.com/notofonts/notofonts.github.io/28b15b4b43b7bed62b5cf6e6b0b5ff5846270535/fonts/NotoSansMono/unhinted/variable-ttf/NotoSansMono%5Bwdth%2Cwght%5D.ttf
+        dest-filename: NotoSansMono[wdth,wght].ttf
+        sha256: 04b1bfffc598114f998c60f313f7a64df6c911ecfed47a24e27f03b1df34bf66
   - name: corefonts
     buildsystem: simple
     build-commands:
       - install -Dm755 apply_extra /app/bin/apply_extra
-      - install -Dm644 local.conf /app/etc/fonts/local.conf
     sources:
       - type: script
         dest-filename: apply_extra
         commands:
           - for f in *.exe; do bsdtar -xf "$f"; done
           - find . -type f ! -iname '*.ttf' -delete
-      - type: inline
-        dest-filename: local.conf
-        contents: |
-          <?xml version="1.0"?>
-          <!DOCTYPE fontconfig SYSTEM "urn:fontconfig:fonts.dtd">
-          <fontconfig>
-            <dir>/app/extra</dir>
-          </fontconfig>
       - type: extra-data
         filename: andale32.exe
         url: https://downloads.sourceforge.net/corefonts/andale32.exe
@@ -90,6 +106,32 @@ modules:
         url: https://downloads.sourceforge.net/corefonts/webdin32.exe
         sha256: 64595b5abc1080fba8610c5c34fab5863408e806aafe84653ca8575bed17d75a
         size: 185072
+  - name: fontconfig
+    buildsystem: simple
+    build-commands:
+      - install -Dm644 local.conf /app/etc/fonts/local.conf
+    sources:
+      - type: inline
+        dest-filename: local.conf
+        contents: |
+          <?xml version="1.0"?>
+          <!DOCTYPE fontconfig SYSTEM "urn:fontconfig:fonts.dtd">
+          <fontconfig>
+            <dir>/app/extra</dir>
+            <alias>
+              <family>sans-serif</family>
+              <prefer><family>Noto Sans</family></prefer>
+            </alias>
+            <alias>
+              <family>serif</family>
+              <prefer><family>Noto Serif</family></prefer>
+            </alias>
+            <alias>
+              <family>monospace</family>
+              <prefer><family>Noto Sans Mono</family></prefer>
+            </alias>
+          </fontconfig>
+
   - name: gig
     buildsystem: meson
     sources:

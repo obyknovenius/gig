@@ -1,6 +1,15 @@
 FROM quay.io/gnome_infrastructure/gnome-build-meta:sdk-51
 
-COPY local.conf /etc/fonts/local.conf
+RUN mkdir -p /usr/local/share/fonts/noto && \
+    cd /usr/local/share/fonts/noto && \
+    base=https://raw.githubusercontent.com/notofonts/notofonts.github.io/28b15b4b43b7bed62b5cf6e6b0b5ff5846270535/fonts && \
+    for f in NotoSans/NotoSans NotoSans/NotoSans-Italic \
+             NotoSerif/NotoSerif NotoSerif/NotoSerif-Italic \
+             NotoSansMono/NotoSansMono; do \
+        curl -fsSL --retry 3 -o "${f#*/}[wdth,wght].ttf" \
+            "$base/${f%/*}/unhinted/variable-ttf/${f#*/}%5Bwdth%2Cwght%5D.ttf" || exit; \
+    done && \
+    fc-cache -f "$PWD"
 
 RUN mkdir -p /usr/local/share/fonts/corefonts && \
     cd /usr/local/share/fonts/corefonts && \
@@ -9,6 +18,8 @@ RUN mkdir -p /usr/local/share/fonts/corefonts && \
     for f in *.exe; do bsdtar -xf "$f" || exit; done && \
     find . -type f ! -iname '*.ttf' -delete && \
     fc-cache -f "$PWD"
+
+COPY local.conf /etc/fonts/local.conf
 
 ARG USERNAME
 
