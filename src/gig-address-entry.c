@@ -20,7 +20,7 @@ struct _GigAddressEntry
   gdouble progress_fraction;
 
   gboolean is_editing;
-  gboolean is_focus;
+  gboolean contains_focus;
   gboolean is_modified;
 };
 
@@ -111,37 +111,38 @@ gig_address_entry_update_is_editing (GigAddressEntry *self)
 {
   g_assert (GIG_IS_ADDRESS_ENTRY (self));
 
-  gig_address_entry_set_is_editing (self, self->is_focus || self->is_modified);
+  gig_address_entry_set_is_editing (self, self->contains_focus || self->is_modified);
 }
 
 static void
-gig_address_entry_set_is_focus (GigAddressEntry *self,
-                                gboolean is_focus)
+gig_address_entry_set_contains_focus (GigAddressEntry *self,
+                                      gboolean contains_focus)
 {
   g_assert (GIG_IS_ADDRESS_ENTRY (self));
 
-  if (self->is_focus == is_focus)
+  if (self->contains_focus == contains_focus)
     return;
 
-  self->is_focus = is_focus;
+  self->contains_focus = contains_focus;
 
   gig_address_entry_update_is_editing (self);
 }
 
 static void
-gig_address_entry_update_is_focus (GigAddressEntry *self)
+gig_address_entry_update_contains_focus (GigAddressEntry *self)
 {
   GtkRoot *root;
-  gboolean is_focus = FALSE;
+  GtkWidget *focus = NULL;
 
   g_assert (GIG_IS_ADDRESS_ENTRY (self));
 
   root = gtk_widget_get_root (GTK_WIDGET (self));
 
   if (GTK_IS_WINDOW (root))
-    is_focus = gtk_window_get_focus (GTK_WINDOW (root)) == GTK_WIDGET (self->text);
+    focus = gtk_window_get_focus (GTK_WINDOW (root));
 
-  gig_address_entry_set_is_focus (self, is_focus);
+  gig_address_entry_set_contains_focus (self,
+                                        focus && gtk_widget_is_ancestor (focus, GTK_WIDGET (self)));
 }
 
 static void
@@ -201,7 +202,7 @@ gig_address_entry_notify_window_focus_widget_cb (GigAddressEntry *self,
 {
   g_assert (GIG_IS_ADDRESS_ENTRY (self));
 
-  gig_address_entry_update_is_focus (self);
+  gig_address_entry_update_contains_focus (self);
 }
 
 static void
@@ -338,7 +339,7 @@ gig_address_entry_root (GtkWidget *widget)
 
   if (GTK_IS_WINDOW (root))
     {
-      gig_address_entry_update_is_focus (self);
+      gig_address_entry_update_contains_focus (self);
 
       g_signal_connect_object (root,
                                "notify::focus-widget",
@@ -363,7 +364,7 @@ gig_address_entry_unroot (GtkWidget *widget)
                                           gig_address_entry_notify_window_focus_widget_cb,
                                           self);
 
-  gig_address_entry_set_is_focus (self, FALSE);
+  gig_address_entry_set_contains_focus (self, FALSE);
 
   GTK_WIDGET_CLASS (gig_address_entry_parent_class)->unroot (widget);
 }
