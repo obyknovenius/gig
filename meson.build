@@ -22,6 +22,10 @@ config.set10('DEVELOPMENT_BUILD', get_option('development'))
 subdir('data')
 subdir('src')
 
+if get_option('tests')
+  subdir('tests')
+endif
+
 configure_file(output: 'config.h', configuration: config)
 
 gnome.post_install(

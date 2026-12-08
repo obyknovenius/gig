@@ -14,17 +14,16 @@ gig_sources = [
   'history/gig-history-dialog.c',
   'history/gig-history-service.c',
   'history/gig-history-visit.c',
-  'main.c',
 ]
 
-gig_enum_headers = [
-  'gig-types.h',
-]
-
-gig_sources += gnome.mkenums_simple(
+gig_enums = gnome.mkenums_simple(
   'gig-enums',
-  sources: gig_enum_headers,
+  sources: 'gig-types.h',
 )
+
+gig_enums_h = gig_enums[1]
+
+gig_sources += gig_enums
 
 blueprints = custom_target(
   'blueprints',
@@ -77,10 +76,25 @@ gig_deps = [
   webkitgtk_dep,
 ]
 
-executable(
+gig_inc = include_directories('.', '..')
+
+libgig = static_library(
   'gig',
   gig_sources,
-  include_directories: include_directories('..'),
+  include_directories: gig_inc,
   dependencies: gig_deps,
+)
+
+libgig_dep = declare_dependency(
+  link_whole: libgig,
+  include_directories: gig_inc,
+  dependencies: gig_deps,
+  sources: gig_enums_h,
+)
+
+executable(
+  'gig',
+  'main.c',
+  dependencies: libgig_dep,
   install: true,
 )
