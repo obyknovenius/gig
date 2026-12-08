@@ -14,7 +14,7 @@ struct _GigAddressEntry
   GtkProgressBar *progress_bar;
 
   gchar *uri;
-  PangoAttrList *attributes;
+  PangoAttrList *uri_attributes;
 
   GigSecurityLevel security_level;
   gdouble progress_fraction;
@@ -48,7 +48,7 @@ static guint signals[N_SIGNALS];
 static void gig_address_entry_update_children (GigAddressEntry *self);
 
 static void
-gig_address_entry_update_attributes (GigAddressEntry *self)
+gig_address_entry_update_uri_attributes (GigAddressEntry *self)
 {
   g_autoptr (PangoAttrList) attributes = NULL;
 
@@ -79,8 +79,8 @@ gig_address_entry_update_attributes (GigAddressEntry *self)
         }
     }
 
-  g_clear_pointer (&self->attributes, pango_attr_list_unref);
-  self->attributes = g_steal_pointer (&attributes);
+  g_clear_pointer (&self->uri_attributes, pango_attr_list_unref);
+  self->uri_attributes = g_steal_pointer (&attributes);
 }
 
 static void
@@ -88,7 +88,7 @@ gig_address_entry_apply_attributes (GigAddressEntry *self)
 {
   g_assert (GIG_IS_ADDRESS_ENTRY (self));
 
-  gtk_text_set_attributes (self->text, self->is_editing ? NULL : self->attributes);
+  gtk_text_set_attributes (self->text, self->is_editing ? NULL : self->uri_attributes);
 }
 
 static void
@@ -264,7 +264,7 @@ gig_address_entry_finalize (GObject *object)
   g_assert (GIG_IS_ADDRESS_ENTRY (self));
 
   g_clear_pointer (&self->uri, g_free);
-  g_clear_pointer (&self->attributes, pango_attr_list_unref);
+  g_clear_pointer (&self->uri_attributes, pango_attr_list_unref);
 
   G_OBJECT_CLASS (gig_address_entry_parent_class)->finalize (object);
 }
@@ -544,7 +544,7 @@ gig_address_entry_css_changed (GtkWidget *widget,
 
   GTK_WIDGET_CLASS (gig_address_entry_parent_class)->css_changed (widget, change);
 
-  gig_address_entry_update_attributes (self);
+  gig_address_entry_update_uri_attributes (self);
   gig_address_entry_apply_attributes (self);
 }
 
@@ -637,7 +637,7 @@ gig_address_entry_set_uri (GigAddressEntry *self,
   g_return_if_fail (GIG_IS_ADDRESS_ENTRY (self));
 
   g_set_str (&self->uri, uri);
-  gig_address_entry_update_attributes (self);
+  gig_address_entry_update_uri_attributes (self);
 
   gtk_editable_set_text (GTK_EDITABLE (self->text), uri ? uri : "");
   gig_address_entry_update_is_modified (self);
