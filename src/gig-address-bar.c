@@ -194,32 +194,6 @@ gig_address_bar_finalize (GObject *object)
   G_OBJECT_CLASS (gig_address_bar_parent_class)->finalize (object);
 }
 
-static void
-gig_address_bar_measure (GtkWidget *widget,
-                         GtkOrientation orientation,
-                         int for_size,
-                         int *minimum,
-                         int *natural,
-                         int *minimum_baseline,
-                         int *natural_baseline)
-{
-  GigAddressBar *self = (GigAddressBar *) widget;
-
-  gtk_widget_measure (GTK_WIDGET (self->entry), orientation, for_size,
-                      minimum, natural, minimum_baseline, natural_baseline);
-}
-
-static void
-gig_address_bar_size_allocate (GtkWidget *widget,
-                               int width,
-                               int height,
-                               int baseline)
-{
-  GigAddressBar *self = (GigAddressBar *) widget;
-
-  gtk_widget_allocate (GTK_WIDGET (self->entry), width, height, baseline, NULL);
-}
-
 static gboolean
 gig_address_bar_grab_focus (GtkWidget *widget)
 {
@@ -239,11 +213,10 @@ gig_address_bar_class_init (GigAddressBarClass *klass)
   object_class->dispose = gig_address_bar_dispose;
   object_class->finalize = gig_address_bar_finalize;
 
-  widget_class->measure = gig_address_bar_measure;
-  widget_class->size_allocate = gig_address_bar_size_allocate;
   widget_class->grab_focus = gig_address_bar_grab_focus;
 
   gtk_widget_class_set_template_from_resource (widget_class, "/com/github/obyknovenius/Gig/gig-address-bar.ui");
+  gtk_widget_class_set_layout_manager_type (widget_class, GTK_TYPE_BIN_LAYOUT);
 
   gtk_widget_class_bind_template_child (widget_class, GigAddressBar, entry);
 
