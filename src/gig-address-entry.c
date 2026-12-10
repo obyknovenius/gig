@@ -460,6 +460,7 @@ gig_address_entry_size_allocate (GtkWidget *widget,
   GtkWidget *text;
   GtkWidget *progress_bar;
   GtkAllocation text_allocation;
+  graphene_rect_t bounds;
   gboolean rtl;
   gint start = 0;
   gint end = width;
@@ -470,6 +471,10 @@ gig_address_entry_size_allocate (GtkWidget *widget,
   progress_bar = GTK_WIDGET (self->progress_bar);
 
   rtl = gtk_widget_get_direction (widget) == GTK_TEXT_DIR_RTL;
+
+  if (!gtk_widget_compute_bounds (widget, widget, &bounds))
+    g_assert_not_reached ();
+  graphene_rect_round_extents (&bounds, &bounds);
 
   gig_address_entry_allocate_icon (GTK_WIDGET (self->security_level_icon), !rtl,
                                    height, baseline, &start, &end);
@@ -495,15 +500,15 @@ gig_address_entry_size_allocate (GtkWidget *widget,
       gtk_widget_measure (progress_bar, GTK_ORIENTATION_VERTICAL, -1,
                           NULL, &progress_bar_height, NULL, NULL);
 
-      progress_bar_allocation.x = 0;
-      progress_bar_allocation.y = height - progress_bar_height;
-      progress_bar_allocation.width = width;
+      progress_bar_allocation.x = bounds.origin.x;
+      progress_bar_allocation.y = bounds.origin.y + bounds.size.height - progress_bar_height;
+      progress_bar_allocation.width = bounds.size.width;
       progress_bar_allocation.height = progress_bar_height;
 
       gtk_widget_size_allocate (progress_bar, &progress_bar_allocation, -1);
     }
 
-  gtk_widget_set_size_request (GTK_WIDGET (self->completion), width, -1);
+  gtk_widget_set_size_request (GTK_WIDGET (self->completion), bounds.size.width, -1);
 
   if (gtk_widget_get_visible (GTK_WIDGET (self->completion)))
     gtk_popover_present (GTK_POPOVER (self->completion));
