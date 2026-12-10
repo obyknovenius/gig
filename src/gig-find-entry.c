@@ -238,7 +238,8 @@ gig_find_entry_class_init (GigFindEntryClass *klass)
                     0,
                     NULL, NULL,
                     NULL,
-                    G_TYPE_NONE, 0);
+                    G_TYPE_NONE,
+                    0);
 
   signals[STOP_SEARCH] =
       g_signal_new ("stop-search",
@@ -247,7 +248,8 @@ gig_find_entry_class_init (GigFindEntryClass *klass)
                     0,
                     NULL, NULL,
                     NULL,
-                    G_TYPE_NONE, 0);
+                    G_TYPE_NONE,
+                    0);
 
   gtk_widget_class_add_binding_signal (widget_class,
                                        GDK_KEY_Escape, GDK_NO_MODIFIER_MASK,

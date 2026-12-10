@@ -1,0 +1,33 @@
+using Gtk 4.0;
+
+template $GigAddressCompletion: Gtk.Popover {
+    has-arrow: false;
+    can-focus: false;
+    autohide: false;
+
+    Gtk.ScrolledWindow {
+        propagate-natural-height: true;
+        hscrollbar-policy: never;
+
+        Gtk.ListView {
+            single-click-activate: true;
+            activate => $gig_address_completion_list_view_activate_cb() swapped;
+
+            model: Gtk.SingleSelection selection {};
+
+            factory: Gtk.BuilderListItemFactory {
+                template Gtk.ListItem {
+                    child: Gtk.Label {
+                        xalign: 0;
+                        ellipsize: end;
+                        label: bind template.item as <Gtk.StringObject>.string;
+                    };
+                }
+            };
+        }
+    }
+
+    styles [
+        "menu",
+    ]
+}

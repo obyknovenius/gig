@@ -1,5 +1,6 @@
 #include "gig-address-entry.h"
 
+#include "gig-address-completion.h"
 #include "gig-enums.h"
 #include "gig-uri-utils.h"
 
@@ -12,6 +13,7 @@ struct _GigAddressEntry
   GtkImage *clear_icon;
   GtkImage *security_level_icon;
   GtkProgressBar *progress_bar;
+  GigAddressCompletion *completion;
 
   gchar *uri;
   PangoAttrList *uri_attributes;
@@ -76,6 +78,18 @@ gig_address_entry_update_appearance (GigAddressEntry *self)
 }
 
 static void
+gig_address_entry_update_completion (GigAddressEntry *self)
+{
+  g_assert (GIG_IS_ADDRESS_ENTRY (self));
+
+  if (self->contains_focus && self->modified)
+    gig_address_completion_complete (self->completion,
+                                     gtk_editable_get_text (GTK_EDITABLE (self->text)));
+  else
+    gtk_popover_popdown (GTK_POPOVER (self->completion));
+}
+
+static void
 gig_address_entry_update_uri_attributes (GigAddressEntry *self)
 {
   g_autoptr (PangoAttrList) attributes = NULL;
@@ -116,6 +130,7 @@ gig_address_entry_update_contains_focus (GigAddressEntry *self)
 {
   GtkRoot *root;
   GtkWidget *focus = NULL;
+  gboolean contains_focus;
 
   g_assert (GIG_IS_ADDRESS_ENTRY (self));
 
@@ -124,9 +139,15 @@ gig_address_entry_update_contains_focus (GigAddressEntry *self)
   if (GTK_IS_WINDOW (root))
     focus = gtk_window_get_focus (GTK_WINDOW (root));
 
-  self->contains_focus = focus && gtk_widget_is_ancestor (focus, GTK_WIDGET (self));
+  contains_focus = focus && gtk_widget_is_ancestor (focus, GTK_WIDGET (self));
+
+  if (self->contains_focus == contains_focus)
+    return;
+
+  self->contains_focus = contains_focus;
 
   gig_address_entry_update_appearance (self);
+  gig_address_entry_update_completion (self);
 }
 
 static void
@@ -148,15 +169,27 @@ gig_address_entry_text_changed_cb (GigAddressEntry *self,
   self->modified = TRUE;
 
   gig_address_entry_update_appearance (self);
+  gig_address_entry_update_completion (self);
 }
 
 static void
 gig_address_entry_text_activate_cb (GigAddressEntry *self,
-                                    GtkText *text)
+                                    GtkText *widget)
 {
+  const gchar *text;
+  g_autofree gchar *uri = NULL;
+
   g_assert (GIG_IS_ADDRESS_ENTRY (self));
 
-  g_signal_emit (self, signals[ACTIVATE], 0);
+  text = gtk_editable_get_text (GTK_EDITABLE (widget));
+  if (!text || text[0] == '\0')
+    return;
+
+  uri = gig_fixup_uri (text);
+  if (!uri)
+    uri = gig_build_search_uri (text);
+
+  g_signal_emit (self, signals[ACTIVATE], 0, uri);
 }
 
 static void
@@ -169,6 +202,16 @@ gig_address_entry_clear_released_cb (GigAddressEntry *self,
   g_assert (GIG_IS_ADDRESS_ENTRY (self));
 
   gtk_editable_delete_text (GTK_EDITABLE (self), 0, -1);
+}
+
+static void
+gig_address_entry_completion_activate_cb (GigAddressEntry *self,
+                                          const gchar *uri,
+                                          GigAddressCompletion *completion)
+{
+  g_assert (GIG_IS_ADDRESS_ENTRY (self));
+
+  g_signal_emit (self, signals[ACTIVATE], 0, uri);
 }
 
 static void
@@ -301,6 +344,7 @@ gig_address_entry_unroot (GtkWidget *widget)
   self->contains_focus = FALSE;
 
   gig_address_entry_update_appearance (self);
+  gig_address_entry_update_completion (self);
 
   GTK_WIDGET_CLASS (gig_address_entry_parent_class)->unroot (widget);
 }
@@ -458,6 +502,11 @@ gig_address_entry_size_allocate (GtkWidget *widget,
 
       gtk_widget_size_allocate (progress_bar, &progress_bar_allocation, -1);
     }
+
+  gtk_widget_set_size_request (GTK_WIDGET (self->completion), width, -1);
+
+  if (gtk_widget_get_visible (GTK_WIDGET (self->completion)))
+    gtk_popover_present (GTK_POPOVER (self->completion));
 }
 
 static gboolean
@@ -523,11 +572,13 @@ gig_address_entry_class_init (GigAddressEntryClass *klass)
   signals[ACTIVATE] =
       g_signal_new ("activate",
                     G_OBJECT_CLASS_TYPE (object_class),
-                    G_SIGNAL_RUN_LAST | G_SIGNAL_ACTION,
+                    G_SIGNAL_RUN_LAST,
                     0,
                     NULL, NULL,
                     NULL,
-                    G_TYPE_NONE, 0);
+                    G_TYPE_NONE,
+                    1,
+                    G_TYPE_STRING);
 
   gtk_widget_class_set_template_from_resource (widget_class, "/com/github/obyknovenius/Gig/gig-address-entry.ui");
   gtk_widget_class_set_css_name (widget_class, "entry");
@@ -538,10 +589,14 @@ gig_address_entry_class_init (GigAddressEntryClass *klass)
   gtk_widget_class_bind_template_child (widget_class, GigAddressEntry, clear_icon);
   gtk_widget_class_bind_template_child (widget_class, GigAddressEntry, security_level_icon);
   gtk_widget_class_bind_template_child (widget_class, GigAddressEntry, progress_bar);
+  gtk_widget_class_bind_template_child (widget_class, GigAddressEntry, completion);
 
   gtk_widget_class_bind_template_callback (widget_class, gig_address_entry_text_changed_cb);
   gtk_widget_class_bind_template_callback (widget_class, gig_address_entry_text_activate_cb);
   gtk_widget_class_bind_template_callback (widget_class, gig_address_entry_clear_released_cb);
+  gtk_widget_class_bind_template_callback (widget_class, gig_address_entry_completion_activate_cb);
+
+  g_type_ensure (GIG_TYPE_ADDRESS_COMPLETION);
 }
 
 static void
@@ -587,6 +642,7 @@ gig_address_entry_set_uri (GigAddressEntry *self,
   self->modified = FALSE;
 
   gig_address_entry_update_appearance (self);
+  gig_address_entry_update_completion (self);
 }
 
 void

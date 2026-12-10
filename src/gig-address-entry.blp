@@ -47,6 +47,10 @@ template $GigAddressEntry: Gtk.Widget {
         visible: false;
     }
 
+    $GigAddressCompletion completion {
+        activate => $gig_address_entry_completion_activate_cb() swapped;
+    }
+
     styles [
         "address",
     ]
