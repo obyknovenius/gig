@@ -46,35 +46,55 @@ enum
 static GParamSpec *properties[N_PROPS];
 static guint signals[N_SIGNALS];
 
+static void gig_address_entry_text_changed_cb (GigAddressEntry *self,
+                                               GtkText *text);
+
 static gboolean
-gig_address_entry_is_editing (GigAddressEntry *self)
+gig_address_entry_shows_uri (GigAddressEntry *self)
 {
   g_assert (GIG_IS_ADDRESS_ENTRY (self));
 
-  return !self->uri || self->uri[0] == '\0' || self->contains_focus || self->modified;
+  return self->uri && self->uri[0] != '\0' && !self->contains_focus && !self->modified;
+}
+
+static void
+gig_address_entry_set_text (GigAddressEntry *self,
+                            const gchar *text)
+{
+  g_assert (GIG_IS_ADDRESS_ENTRY (self));
+
+  g_signal_handlers_block_by_func (self->text,
+                                   G_CALLBACK (gig_address_entry_text_changed_cb),
+                                   self);
+
+  gtk_editable_set_text (GTK_EDITABLE (self->text), text ? text : "");
+
+  g_signal_handlers_unblock_by_func (self->text,
+                                     G_CALLBACK (gig_address_entry_text_changed_cb),
+                                     self);
 }
 
 static void
 gig_address_entry_update_appearance (GigAddressEntry *self)
 {
-  gboolean editing;
+  gboolean shows_uri;
   gboolean has_text;
   PangoAttrList *attributes;
 
   g_assert (GIG_IS_ADDRESS_ENTRY (self));
 
-  editing = gig_address_entry_is_editing (self);
+  shows_uri = gig_address_entry_shows_uri (self);
   has_text = gtk_text_get_text_length (self->text) > 0;
-  attributes = editing ? NULL : self->uri_attributes;
+  attributes = shows_uri ? self->uri_attributes : NULL;
 
   if (gtk_text_get_attributes (self->text) != attributes)
     gtk_text_set_attributes (self->text, attributes);
 
-  gtk_widget_set_visible (GTK_WIDGET (self->find_icon), editing);
-  gtk_widget_set_visible (GTK_WIDGET (self->clear_icon), editing && has_text);
-  gtk_widget_set_visible (GTK_WIDGET (self->security_level_icon), !editing);
+  gtk_widget_set_visible (GTK_WIDGET (self->find_icon), !shows_uri);
+  gtk_widget_set_visible (GTK_WIDGET (self->clear_icon), !shows_uri && has_text);
+  gtk_widget_set_visible (GTK_WIDGET (self->security_level_icon), shows_uri);
   gtk_widget_set_visible (GTK_WIDGET (self->progress_bar),
-                          !editing && self->progress_fraction > 0.0);
+                          shows_uri && self->progress_fraction > 0.0);
 }
 
 static void
@@ -126,11 +146,28 @@ gig_address_entry_update_uri_attributes (GigAddressEntry *self)
 }
 
 static void
+gig_address_entry_set_contains_focus (GigAddressEntry *self,
+                                      gboolean contains_focus)
+{
+  g_assert (GIG_IS_ADDRESS_ENTRY (self));
+
+  if (self->contains_focus == contains_focus)
+    return;
+
+  self->contains_focus = contains_focus;
+
+  if (!contains_focus)
+    gtk_editable_select_region (GTK_EDITABLE (self->text), 0, 0);
+
+  gig_address_entry_update_appearance (self);
+  gig_address_entry_update_completion (self);
+}
+
+static void
 gig_address_entry_update_contains_focus (GigAddressEntry *self)
 {
   GtkRoot *root;
   GtkWidget *focus = NULL;
-  gboolean contains_focus;
 
   g_assert (GIG_IS_ADDRESS_ENTRY (self));
 
@@ -139,15 +176,8 @@ gig_address_entry_update_contains_focus (GigAddressEntry *self)
   if (GTK_IS_WINDOW (root))
     focus = gtk_window_get_focus (GTK_WINDOW (root));
 
-  contains_focus = focus && gtk_widget_is_ancestor (focus, GTK_WIDGET (self));
-
-  if (self->contains_focus == contains_focus)
-    return;
-
-  self->contains_focus = contains_focus;
-
-  gig_address_entry_update_appearance (self);
-  gig_address_entry_update_completion (self);
+  gig_address_entry_set_contains_focus (self,
+                                        focus && gtk_widget_is_ancestor (focus, GTK_WIDGET (self)));
 }
 
 static void
@@ -173,6 +203,18 @@ gig_address_entry_text_changed_cb (GigAddressEntry *self,
 }
 
 static void
+gig_address_entry_activate (GigAddressEntry *self,
+                            const gchar *uri)
+{
+  g_assert (GIG_IS_ADDRESS_ENTRY (self));
+
+  gig_address_entry_set_uri (self, uri);
+  gig_address_entry_reset (self);
+
+  g_signal_emit (self, signals[ACTIVATE], 0, uri);
+}
+
+static void
 gig_address_entry_text_activate_cb (GigAddressEntry *self,
                                     GtkText *widget)
 {
@@ -189,7 +231,7 @@ gig_address_entry_text_activate_cb (GigAddressEntry *self,
   if (!uri)
     uri = gig_build_search_uri (text);
 
-  g_signal_emit (self, signals[ACTIVATE], 0, uri);
+  gig_address_entry_activate (self, uri);
 }
 
 static void
@@ -211,7 +253,7 @@ gig_address_entry_completion_activate_cb (GigAddressEntry *self,
 {
   g_assert (GIG_IS_ADDRESS_ENTRY (self));
 
-  g_signal_emit (self, signals[ACTIVATE], 0, uri);
+  gig_address_entry_activate (self, uri);
 }
 
 static void
@@ -341,10 +383,7 @@ gig_address_entry_unroot (GtkWidget *widget)
                                           gig_address_entry_notify_window_focus_widget_cb,
                                           self);
 
-  self->contains_focus = FALSE;
-
-  gig_address_entry_update_appearance (self);
-  gig_address_entry_update_completion (self);
+  gig_address_entry_set_contains_focus (self, FALSE);
 
   GTK_WIDGET_CLASS (gig_address_entry_parent_class)->unroot (widget);
 }
@@ -632,19 +671,25 @@ gig_address_entry_set_uri (GigAddressEntry *self,
 {
   g_return_if_fail (GIG_IS_ADDRESS_ENTRY (self));
 
-  g_set_str (&self->uri, uri);
+  if (!g_set_str (&self->uri, uri))
+    return;
 
   gig_address_entry_update_uri_attributes (self);
 
-  g_signal_handlers_block_by_func (self->text,
-                                   G_CALLBACK (gig_address_entry_text_changed_cb),
-                                   self);
-  gtk_editable_set_text (GTK_EDITABLE (self->text), uri ? uri : "");
-  g_signal_handlers_unblock_by_func (self->text,
-                                     G_CALLBACK (gig_address_entry_text_changed_cb),
-                                     self);
+  if (!self->modified)
+    gig_address_entry_set_text (self, self->uri);
+
+  gig_address_entry_update_appearance (self);
+}
+
+void
+gig_address_entry_reset (GigAddressEntry *self)
+{
+  g_return_if_fail (GIG_IS_ADDRESS_ENTRY (self));
 
   self->modified = FALSE;
+
+  gig_address_entry_set_text (self, self->uri);
 
   gig_address_entry_update_appearance (self);
   gig_address_entry_update_completion (self);

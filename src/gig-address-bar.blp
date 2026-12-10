@@ -3,16 +3,11 @@ using Gtk 4.0;
 template $GigAddressBar: Gtk.Widget {
     $GigAddressEntry entry {
         sensitive: false;
-        changed => $gig_address_bar_entry_changed_cb() swapped;
         activate => $gig_address_bar_entry_activate_cb() swapped;
 
         Gtk.EventControllerLegacy {
             propagation-phase: capture;
             event => $gig_address_bar_entry_event_cb() swapped;
-        }
-
-        Gtk.EventControllerFocus {
-            leave => $gig_address_bar_entry_focus_leave_cb() swapped;
         }
     }
 }

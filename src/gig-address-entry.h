@@ -11,6 +11,8 @@ G_DECLARE_FINAL_TYPE (GigAddressEntry, gig_address_entry, GIG, ADDRESS_ENTRY, Gt
 void gig_address_entry_set_uri (GigAddressEntry *self,
                                 const gchar *uri);
 
+void gig_address_entry_reset (GigAddressEntry *self);
+
 void gig_address_entry_set_security_level (GigAddressEntry *self,
                                            GigSecurityLevel level);
 

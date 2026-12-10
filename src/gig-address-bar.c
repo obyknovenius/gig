@@ -10,7 +10,6 @@ struct _GigAddressBar
 
   GigAddressEntry *entry;
 
-  gboolean modified;
   gboolean select_all;
 
   GigWebView *web_view;
@@ -21,38 +20,6 @@ struct _GigAddressBar
 G_DEFINE_FINAL_TYPE (GigAddressBar, gig_address_bar, GTK_TYPE_WIDGET)
 
 static void gig_address_bar_update_progress (GigAddressBar *self);
-
-static void gig_address_bar_entry_changed_cb (GigAddressBar *self,
-                                              GigAddressEntry *entry);
-
-static void
-gig_address_bar_set_text (GigAddressBar *self,
-                          const gchar *text)
-{
-  g_assert (GIG_IS_ADDRESS_BAR (self));
-
-  g_signal_handlers_block_by_func (self->entry,
-                                   G_CALLBACK (gig_address_bar_entry_changed_cb),
-                                   self);
-
-  gig_address_entry_set_uri (self->entry, text);
-
-  g_signal_handlers_unblock_by_func (self->entry,
-                                     G_CALLBACK (gig_address_bar_entry_changed_cb),
-                                     self);
-}
-
-static void
-gig_address_bar_set_modified (GigAddressBar *self,
-                              gboolean modified)
-{
-  g_assert (GIG_IS_ADDRESS_BAR (self));
-
-  if (self->modified == modified)
-    return;
-
-  self->modified = modified;
-}
 
 static void
 gig_address_bar_update_security_level (GigAddressBar *self)
@@ -81,15 +48,6 @@ gig_address_bar_update_progress (GigAddressBar *self)
     fraction = webkit_web_view_get_estimated_load_progress (web_view);
 
   gig_address_entry_set_progress_fraction (self->entry, fraction);
-}
-
-static void
-gig_address_bar_entry_changed_cb (GigAddressBar *self,
-                                  GigAddressEntry *entry)
-{
-  g_assert (GIG_IS_ADDRESS_BAR (self));
-
-  gig_address_bar_set_modified (self, TRUE);
 }
 
 static gboolean
@@ -130,31 +88,12 @@ gig_address_bar_entry_event_cb (GigAddressBar *self,
 }
 
 static void
-gig_address_bar_entry_focus_leave_cb (GigAddressBar *self,
-                                      GtkEventControllerFocus *controller)
-{
-  GtkRoot *root = NULL;
-
-  g_assert (GIG_IS_ADDRESS_BAR (self));
-
-  root = gtk_widget_get_root (GTK_WIDGET (self));
-
-  if (GTK_IS_WINDOW (root) && !gtk_window_is_active (GTK_WINDOW (root)))
-    return;
-
-  gig_address_bar_reset (self);
-}
-
-static void
 gig_address_bar_entry_activate_cb (GigAddressBar *self,
                                    const gchar *uri,
                                    GigAddressEntry *entry)
 {
   g_assert (GIG_IS_ADDRESS_BAR (self));
   g_assert (GIG_IS_ADDRESS_ENTRY (entry));
-
-  gig_address_bar_set_text (self, uri);
-  gig_address_bar_set_modified (self, FALSE);
 
   webkit_web_view_load_uri (WEBKIT_WEB_VIEW (self->web_view), uri);
 
@@ -193,11 +132,8 @@ gig_address_bar_notify_web_view_display_uri_cb (GigAddressBar *self,
   g_assert (GIG_IS_ADDRESS_BAR (self));
   g_assert (GIG_IS_WEB_VIEW (web_view));
 
-  if (self->modified)
-    return;
-
   uri = gig_web_view_get_display_uri (web_view);
-  gig_address_bar_set_text (self, uri);
+  gig_address_entry_set_uri (self->entry, uri);
 }
 
 static void
@@ -311,10 +247,8 @@ gig_address_bar_class_init (GigAddressBarClass *klass)
 
   gtk_widget_class_bind_template_child (widget_class, GigAddressBar, entry);
 
-  gtk_widget_class_bind_template_callback (widget_class, gig_address_bar_entry_changed_cb);
   gtk_widget_class_bind_template_callback (widget_class, gig_address_bar_entry_activate_cb);
   gtk_widget_class_bind_template_callback (widget_class, gig_address_bar_entry_event_cb);
-  gtk_widget_class_bind_template_callback (widget_class, gig_address_bar_entry_focus_leave_cb);
 
   g_type_ensure (GIG_TYPE_ADDRESS_ENTRY);
 }
@@ -367,6 +301,8 @@ void
 gig_address_bar_set_web_view (GigAddressBar *self,
                               GigWebView *web_view)
 {
+  const gchar *uri = NULL;
+
   g_return_if_fail (GIG_IS_ADDRESS_BAR (self));
   g_return_if_fail (!web_view || GIG_IS_WEB_VIEW (web_view));
 
@@ -377,7 +313,11 @@ gig_address_bar_set_web_view (GigAddressBar *self,
 
   gtk_widget_set_sensitive (GTK_WIDGET (self->entry), self->web_view != NULL);
 
-  gig_address_bar_reset (self);
+  if (self->web_view)
+    uri = gig_web_view_get_display_uri (self->web_view);
+  gig_address_entry_set_uri (self->entry, uri);
+
+  gig_address_entry_reset (self->entry);
 
   gig_address_bar_update_security_level (self);
   gig_address_bar_update_progress (self);
@@ -386,14 +326,7 @@ gig_address_bar_set_web_view (GigAddressBar *self,
 void
 gig_address_bar_reset (GigAddressBar *self)
 {
-  const gchar *uri = NULL;
-
   g_assert (GIG_IS_ADDRESS_BAR (self));
 
-  gig_address_bar_set_modified (self, FALSE);
-
-  if (self->web_view)
-    uri = gig_web_view_get_display_uri (self->web_view);
-
-  gig_address_bar_set_text (self, uri);
+  gig_address_entry_reset (self->entry);
 }
