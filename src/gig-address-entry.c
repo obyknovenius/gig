@@ -24,6 +24,7 @@ struct _GigAddressEntry
   gboolean contains_focus;
   gboolean modified;
   gboolean select_all;
+  gint click_position;
 };
 
 G_DEFINE_FINAL_TYPE (GigAddressEntry, gig_address_entry, GTK_TYPE_WIDGET)
@@ -155,8 +156,9 @@ gig_address_entry_set_contains_focus (GigAddressEntry *self,
 
   self->contains_focus = contains_focus;
 
+  /* Collapse the selection at the start, so that a long address shows its beginning. */
   if (!contains_focus)
-    gtk_editable_select_region (GTK_EDITABLE (self->text), -1, -1);
+    gtk_editable_select_region (GTK_EDITABLE (self->text), 0, 0);
 
   gig_address_entry_update_appearance (self);
   gig_address_entry_update_completion (self);
@@ -255,39 +257,68 @@ gig_address_entry_completion_activate_cb (GigAddressEntry *self,
   gig_address_entry_activate (self, uri);
 }
 
-static gboolean
-gig_address_entry_event_cb (GigAddressEntry *self,
-                            GdkEvent *event,
-                            GtkEventControllerLegacy *controller)
+static void
+gig_address_entry_select_all (GigAddressEntry *self)
 {
-  GdkEventType event_type;
-
   g_assert (GIG_IS_ADDRESS_ENTRY (self));
 
-  event_type = gdk_event_get_event_type (event);
+  /* Keep the cursor at the start, so that a long address isn't scrolled to its end. */
+  gtk_editable_select_region (GTK_EDITABLE (self->text), -1, 0);
+}
 
-  if (event_type != GDK_BUTTON_PRESS && event_type != GDK_BUTTON_RELEASE)
-    return GDK_EVENT_PROPAGATE;
+static void
+gig_address_entry_click_pressed_cb (GigAddressEntry *self,
+                                    gint n_press,
+                                    gdouble x,
+                                    gdouble y,
+                                    GtkGestureClick *gesture_click)
+{
+  g_assert (GIG_IS_ADDRESS_ENTRY (self));
 
-  if (gdk_button_event_get_button (event) != GDK_BUTTON_PRIMARY)
-    return GDK_EVENT_PROPAGATE;
-
-  switch (event_type)
+  switch (n_press)
     {
-    case GDK_BUTTON_PRESS:
+    case 1:
       self->select_all = !self->contains_focus;
+      self->click_position = -1;
       break;
 
-    case GDK_BUTTON_RELEASE:
-      if (self->select_all && !gtk_editable_get_selection_bounds (GTK_EDITABLE (self->text), NULL, NULL))
-        gtk_editable_select_region (GTK_EDITABLE (self->text), 0, -1);
+    case 2:
+      if (self->click_position >= 0)
+        gtk_editable_set_position (GTK_EDITABLE (self->text), self->click_position);
+      self->click_position = -1;
+      break;
 
-      self->select_all = FALSE;
+    case 3:
+      gtk_gesture_set_state (GTK_GESTURE (gesture_click), GTK_EVENT_SEQUENCE_CLAIMED);
+      gig_address_entry_select_all (self);
+      gtk_event_controller_reset (GTK_EVENT_CONTROLLER (gesture_click));
       break;
 
     default:
       break;
     }
+}
+
+static gboolean
+gig_address_entry_event_cb (GigAddressEntry *self,
+                            GdkEvent *event,
+                            GtkEventControllerLegacy *controller)
+{
+  g_assert (GIG_IS_ADDRESS_ENTRY (self));
+
+  if (gdk_event_get_event_type (event) != GDK_BUTTON_RELEASE)
+    return GDK_EVENT_PROPAGATE;
+
+  if (gdk_button_event_get_button (event) != GDK_BUTTON_PRIMARY)
+    return GDK_EVENT_PROPAGATE;
+
+  if (self->select_all && !gtk_editable_get_selection_bounds (GTK_EDITABLE (self->text), NULL, NULL))
+    {
+      self->click_position = gtk_editable_get_position (GTK_EDITABLE (self->text));
+      gig_address_entry_select_all (self);
+    }
+
+  self->select_all = FALSE;
 
   return GDK_EVENT_PROPAGATE;
 }
@@ -664,6 +695,7 @@ gig_address_entry_class_init (GigAddressEntryClass *klass)
   gtk_widget_class_bind_template_callback (widget_class, gig_address_entry_text_activate_cb);
   gtk_widget_class_bind_template_callback (widget_class, gig_address_entry_clear_released_cb);
   gtk_widget_class_bind_template_callback (widget_class, gig_address_entry_completion_activate_cb);
+  gtk_widget_class_bind_template_callback (widget_class, gig_address_entry_click_pressed_cb);
   gtk_widget_class_bind_template_callback (widget_class, gig_address_entry_event_cb);
 
   g_type_ensure (GIG_TYPE_ADDRESS_COMPLETION);
@@ -673,6 +705,8 @@ static void
 gig_address_entry_init (GigAddressEntry *self)
 {
   gtk_widget_init_template (GTK_WIDGET (self));
+
+  self->click_position = -1;
 
   gig_address_entry_update_appearance (self);
 }
