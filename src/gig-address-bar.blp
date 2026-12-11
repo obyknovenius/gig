@@ -4,10 +4,5 @@ template $GigAddressBar: Gtk.Widget {
     $GigAddressEntry entry {
         sensitive: false;
         activate => $gig_address_bar_entry_activate_cb() swapped;
-
-        Gtk.EventControllerLegacy {
-            propagation-phase: capture;
-            event => $gig_address_bar_entry_event_cb() swapped;
-        }
     }
 }

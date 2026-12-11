@@ -23,6 +23,7 @@ struct _GigAddressEntry
 
   gboolean contains_focus;
   gboolean modified;
+  gboolean select_all;
 };
 
 static void gig_address_entry_editable_iface_init (GtkEditableInterface *iface);
@@ -157,7 +158,7 @@ gig_address_entry_set_contains_focus (GigAddressEntry *self,
   self->contains_focus = contains_focus;
 
   if (!contains_focus)
-    gtk_editable_select_region (GTK_EDITABLE (self->text), 0, 0);
+    gtk_editable_select_region (GTK_EDITABLE (self->text), -1, -1);
 
   gig_address_entry_update_appearance (self);
   gig_address_entry_update_completion (self);
@@ -254,6 +255,43 @@ gig_address_entry_completion_activate_cb (GigAddressEntry *self,
   g_assert (GIG_IS_ADDRESS_ENTRY (self));
 
   gig_address_entry_activate (self, uri);
+}
+
+static gboolean
+gig_address_entry_event_cb (GigAddressEntry *self,
+                            GdkEvent *event,
+                            GtkEventControllerLegacy *controller)
+{
+  GdkEventType event_type;
+
+  g_assert (GIG_IS_ADDRESS_ENTRY (self));
+
+  event_type = gdk_event_get_event_type (event);
+
+  if (event_type != GDK_BUTTON_PRESS && event_type != GDK_BUTTON_RELEASE)
+    return GDK_EVENT_PROPAGATE;
+
+  if (gdk_button_event_get_button (event) != GDK_BUTTON_PRIMARY)
+    return GDK_EVENT_PROPAGATE;
+
+  switch (event_type)
+    {
+    case GDK_BUTTON_PRESS:
+      self->select_all = !self->contains_focus;
+      break;
+
+    case GDK_BUTTON_RELEASE:
+      if (self->select_all && !gtk_editable_get_selection_bounds (GTK_EDITABLE (self->text), NULL, NULL))
+        gtk_editable_select_region (GTK_EDITABLE (self->text), 0, -1);
+
+      self->select_all = FALSE;
+      break;
+
+    default:
+      break;
+    }
+
+  return GDK_EVENT_PROPAGATE;
 }
 
 static void
@@ -639,6 +677,7 @@ gig_address_entry_class_init (GigAddressEntryClass *klass)
   gtk_widget_class_bind_template_callback (widget_class, gig_address_entry_text_activate_cb);
   gtk_widget_class_bind_template_callback (widget_class, gig_address_entry_clear_released_cb);
   gtk_widget_class_bind_template_callback (widget_class, gig_address_entry_completion_activate_cb);
+  gtk_widget_class_bind_template_callback (widget_class, gig_address_entry_event_cb);
 
   g_type_ensure (GIG_TYPE_ADDRESS_COMPLETION);
 }
