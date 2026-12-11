@@ -26,9 +26,7 @@ struct _GigAddressEntry
   gboolean select_all;
 };
 
-static void gig_address_entry_editable_iface_init (GtkEditableInterface *iface);
-
-G_DEFINE_FINAL_TYPE_WITH_CODE (GigAddressEntry, gig_address_entry, GTK_TYPE_WIDGET, G_IMPLEMENT_INTERFACE (GTK_TYPE_EDITABLE, gig_address_entry_editable_iface_init))
+G_DEFINE_FINAL_TYPE (GigAddressEntry, gig_address_entry, GTK_TYPE_WIDGET)
 
 enum
 {
@@ -244,7 +242,7 @@ gig_address_entry_clear_released_cb (GigAddressEntry *self,
 {
   g_assert (GIG_IS_ADDRESS_ENTRY (self));
 
-  gtk_editable_delete_text (GTK_EDITABLE (self), 0, -1);
+  gtk_editable_delete_text (GTK_EDITABLE (self->text), 0, -1);
 }
 
 static void
@@ -302,9 +300,6 @@ gig_address_entry_dispose (GObject *object)
 
   g_assert (GIG_IS_ADDRESS_ENTRY (self));
 
-  if (self->text)
-    gtk_editable_finish_delegate (GTK_EDITABLE (self));
-
   gtk_widget_dispose_template (GTK_WIDGET (self), GIG_TYPE_ADDRESS_ENTRY);
 
   while ((child = gtk_widget_get_first_child (GTK_WIDGET (self))))
@@ -336,9 +331,6 @@ gig_address_entry_get_property (GObject *object,
 
   g_assert (GIG_IS_ADDRESS_ENTRY (self));
 
-  if (gtk_editable_delegate_get_property (object, prop_id, value, pspec))
-    return;
-
   switch (prop_id)
     {
     case PROP_SECURITY_LEVEL:
@@ -363,9 +355,6 @@ gig_address_entry_set_property (GObject *object,
   GigAddressEntry *self = GIG_ADDRESS_ENTRY (object);
 
   g_assert (GIG_IS_ADDRESS_ENTRY (self));
-
-  if (gtk_editable_delegate_set_property (object, prop_id, value, pspec))
-    return;
 
   switch (prop_id)
     {
@@ -649,8 +638,6 @@ gig_address_entry_class_init (GigAddressEntryClass *klass)
 
   g_object_class_install_properties (object_class, N_PROPS, properties);
 
-  gtk_editable_install_properties (object_class, N_PROPS);
-
   signals[ACTIVATE] =
       g_signal_new ("activate",
                     G_OBJECT_CLASS_TYPE (object_class),
@@ -687,21 +674,7 @@ gig_address_entry_init (GigAddressEntry *self)
 {
   gtk_widget_init_template (GTK_WIDGET (self));
 
-  gtk_editable_init_delegate (GTK_EDITABLE (self));
-
   gig_address_entry_update_appearance (self);
-}
-
-static GtkEditable *
-gig_address_entry_get_delegate (GtkEditable *editable)
-{
-  return GTK_EDITABLE (GIG_ADDRESS_ENTRY (editable)->text);
-}
-
-static void
-gig_address_entry_editable_iface_init (GtkEditableInterface *iface)
-{
-  iface->get_delegate = gig_address_entry_get_delegate;
 }
 
 void
