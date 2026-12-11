@@ -46,6 +46,8 @@ enum
 static GParamSpec *properties[N_PROPS];
 static guint signals[N_SIGNALS];
 
+static void gig_address_entry_select_all (GigAddressEntry *self);
+
 static void gig_address_entry_text_changed_cb (GigAddressEntry *self,
                                                GtkText *text);
 
@@ -68,6 +70,9 @@ gig_address_entry_set_text (GigAddressEntry *self,
                                    self);
 
   gtk_editable_set_text (GTK_EDITABLE (self->text), text ? text : "");
+
+  if (gtk_widget_has_focus (GTK_WIDGET (self->text)))
+    gig_address_entry_select_all (self);
 
   g_signal_handlers_unblock_by_func (self->text,
                                      G_CALLBACK (gig_address_entry_text_changed_cb),
