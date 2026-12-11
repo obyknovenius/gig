@@ -26,6 +26,17 @@ template $GigAddressEntry: Gtk.Widget {
         hexpand: true;
         changed => $gig_address_entry_text_changed_cb() swapped;
         activate => $gig_address_entry_text_activate_cb() swapped;
+
+        Gtk.GestureClick {
+            button: 1;
+            propagation-phase: capture;
+            pressed => $gig_address_entry_text_click_pressed_cb() swapped;
+        }
+
+        Gtk.EventControllerLegacy {
+            propagation-phase: capture;
+            event => $gig_address_entry_text_event_cb() swapped;
+        }
     }
 
     Gtk.Image clear_icon {
@@ -49,17 +60,6 @@ template $GigAddressEntry: Gtk.Widget {
 
     $GigAddressCompletion completion {
         activate => $gig_address_entry_completion_activate_cb() swapped;
-    }
-
-    Gtk.GestureClick {
-        button: 1;
-        propagation-phase: capture;
-        pressed => $gig_address_entry_click_pressed_cb() swapped;
-    }
-
-    Gtk.EventControllerLegacy {
-        propagation-phase: capture;
-        event => $gig_address_entry_event_cb() swapped;
     }
 
     styles [
