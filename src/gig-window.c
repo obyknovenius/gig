@@ -489,15 +489,13 @@ gig_window_notify_tab_view_selected_page_cb (GigWindow *self,
 }
 
 static void
-gig_window_click_pressed_cb (GigWindow *self,
-                             int n_press,
-                             double x,
-                             double y,
-                             GtkGestureClick *click)
+gig_window_back_click_pressed_cb (GigWindow *self,
+                                  int n_press,
+                                  double x,
+                                  double y,
+                                  GtkGestureClick *click)
 {
   GigTab *tab;
-  guint button;
-  const gchar *action_name = NULL;
 
   g_assert (GIG_IS_WINDOW (self));
   g_assert (GTK_IS_GESTURE_CLICK (click));
@@ -505,21 +503,39 @@ gig_window_click_pressed_cb (GigWindow *self,
   tab = gig_window_get_selected_tab (self);
   g_assert (GIG_IS_TAB (tab));
 
-  button = gtk_gesture_single_get_current_button (GTK_GESTURE_SINGLE (click));
-
-  if (button == 8 && gig_tab_can_go_back (tab))
-    action_name = "win.go-back";
-  else if (button == 9 && gig_tab_can_go_forward (tab))
-    action_name = "win.go-forward";
-
-  if (action_name)
+  if (!gig_tab_can_go_back (tab))
     {
-      gtk_gesture_set_state (GTK_GESTURE (click), GTK_EVENT_SEQUENCE_CLAIMED);
-      gtk_widget_activate_action (GTK_WIDGET (self), action_name, NULL);
+      gtk_gesture_set_state (GTK_GESTURE (click), GTK_EVENT_SEQUENCE_DENIED);
       return;
     }
 
-  gtk_gesture_set_state (GTK_GESTURE (click), GTK_EVENT_SEQUENCE_DENIED);
+  gtk_gesture_set_state (GTK_GESTURE (click), GTK_EVENT_SEQUENCE_CLAIMED);
+  gtk_widget_activate_action (GTK_WIDGET (self), "win.go-back", NULL);
+}
+
+static void
+gig_window_forward_click_pressed_cb (GigWindow *self,
+                                     int n_press,
+                                     double x,
+                                     double y,
+                                     GtkGestureClick *click)
+{
+  GigTab *tab;
+
+  g_assert (GIG_IS_WINDOW (self));
+  g_assert (GTK_IS_GESTURE_CLICK (click));
+
+  tab = gig_window_get_selected_tab (self);
+  g_assert (GIG_IS_TAB (tab));
+
+  if (!gig_tab_can_go_forward (tab))
+    {
+      gtk_gesture_set_state (GTK_GESTURE (click), GTK_EVENT_SEQUENCE_DENIED);
+      return;
+    }
+
+  gtk_gesture_set_state (GTK_GESTURE (click), GTK_EVENT_SEQUENCE_CLAIMED);
+  gtk_widget_activate_action (GTK_WIDGET (self), "win.go-forward", NULL);
 }
 
 static void
@@ -878,7 +894,8 @@ gig_window_class_init (GigWindowClass *klass)
   gtk_widget_class_bind_template_callback (widget_class, gig_window_tab_view_page_attached_cb);
   gtk_widget_class_bind_template_callback (widget_class, gig_window_tab_view_page_detached_cb);
   gtk_widget_class_bind_template_callback (widget_class, gig_window_notify_tab_view_selected_page_cb);
-  gtk_widget_class_bind_template_callback (widget_class, gig_window_click_pressed_cb);
+  gtk_widget_class_bind_template_callback (widget_class, gig_window_back_click_pressed_cb);
+  gtk_widget_class_bind_template_callback (widget_class, gig_window_forward_click_pressed_cb);
 
   gtk_widget_class_install_action (widget_class, "win.new-tab", NULL, gig_window_new_tab_action);
   gtk_widget_class_install_action (widget_class, "win.new-window", NULL, gig_window_new_window_action);

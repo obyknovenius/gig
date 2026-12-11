@@ -85,9 +85,15 @@ template $GigWindow: Adw.ApplicationWindow {
     }
 
     Gtk.GestureClick {
-        button: 0;
+        button: 8;
         propagation-phase: capture;
-        pressed => $gig_window_click_pressed_cb() swapped;
+        pressed => $gig_window_back_click_pressed_cb() swapped;
+    }
+
+    Gtk.GestureClick {
+        button: 9;
+        propagation-phase: capture;
+        pressed => $gig_window_forward_click_pressed_cb() swapped;
     }
 }
 
