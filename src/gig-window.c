@@ -3,6 +3,7 @@
 #include "gig-window.h"
 
 #include "gig-address-bar-private.h"
+#include "gig-address-entry.h"
 #include "gig-application.h"
 #include "gig-settings.h"
 #include "gig-tab.h"
@@ -125,6 +126,42 @@ gig_window_update_actions (GigWindow *self)
   gtk_widget_action_set_enabled (GTK_WIDGET (self), "tab.find", can_find);
 }
 
+static void
+gig_window_update_security_level (GigWindow *self)
+{
+  GigAddressEntry *entry;
+  GigTab *tab;
+  GigSecurityLevel security_level = GIG_SECURITY_LEVEL_UNKNOWN;
+
+  g_assert (GIG_IS_WINDOW (self));
+
+  entry = gig_address_bar_get_entry (self->address_bar);
+  tab = gig_window_get_selected_tab (self);
+
+  if (tab)
+    security_level = gig_tab_get_security_level (tab);
+
+  gig_address_entry_set_security_level (entry, security_level);
+}
+
+static void
+gig_window_update_progress (GigWindow *self)
+{
+  GigAddressEntry *entry;
+  GigTab *tab;
+  gdouble fraction = 0.0;
+
+  g_assert (GIG_IS_WINDOW (self));
+
+  entry = gig_address_bar_get_entry (self->address_bar);
+  tab = gig_window_get_selected_tab (self);
+
+  if (tab && gig_tab_is_loading (tab))
+    fraction = gig_tab_get_load_progress (tab);
+
+  gig_address_entry_set_progress_fraction (entry, fraction);
+}
+
 static AdwTabPage *
 gig_window_get_target_page (GigWindow *self)
 {
@@ -239,6 +276,34 @@ gig_window_tab_overview_create_tab_cb (GigWindow *self,
 }
 
 static void
+gig_window_notify_tab_display_uri_cb (GigWindow *self,
+                                      GParamSpec *pspec,
+                                      GigTab *tab)
+{
+  GigAddressEntry *entry;
+  const gchar *display_uri;
+
+  g_assert (GIG_IS_WINDOW (self));
+  g_assert (GIG_IS_TAB (tab));
+
+  entry = gig_address_bar_get_entry (self->address_bar);
+  display_uri = gig_tab_get_display_uri (tab);
+
+  gig_address_entry_set_uri (entry, display_uri);
+}
+
+static void
+gig_window_notify_tab_security_level_cb (GigWindow *self,
+                                         GParamSpec *pspec,
+                                         GigTab *tab)
+{
+  g_assert (GIG_IS_WINDOW (self));
+  g_assert (GIG_IS_TAB (tab));
+
+  gig_window_update_security_level (self);
+}
+
+static void
 gig_window_notify_tab_is_empty_cb (GigWindow *self,
                                    GParamSpec *pspec,
                                    GigTab *tab)
@@ -251,6 +316,28 @@ gig_window_notify_tab_is_empty_cb (GigWindow *self,
   can_find = !gig_tab_is_empty (tab);
 
   gtk_widget_action_set_enabled (GTK_WIDGET (self), "tab.find", can_find);
+}
+
+static void
+gig_window_notify_tab_is_loading_cb (GigWindow *self,
+                                     GParamSpec *pspec,
+                                     GigTab *tab)
+{
+  g_assert (GIG_IS_WINDOW (self));
+  g_assert (GIG_IS_TAB (tab));
+
+  gig_window_update_progress (self);
+}
+
+static void
+gig_window_notify_tab_load_progress_cb (GigWindow *self,
+                                        GParamSpec *pspec,
+                                        GigTab *tab)
+{
+  g_assert (GIG_IS_WINDOW (self));
+  g_assert (GIG_IS_TAB (tab));
+
+  gig_window_update_progress (self);
 }
 
 static void
@@ -460,24 +547,34 @@ gig_window_notify_tab_view_selected_page_cb (GigWindow *self,
                                              GParamSpec *pspec,
                                              AdwTabView *tab_view)
 {
+  GigAddressEntry *entry;
   GigTab *tab = NULL;
   GigWebView *web_view = NULL;
+  const gchar *display_uri = NULL;
   gboolean is_loading = FALSE;
 
   g_assert (GIG_IS_WINDOW (self));
   g_assert (ADW_IS_TAB_VIEW (tab_view));
 
+  entry = gig_address_bar_get_entry (self->address_bar);
   tab = gig_window_get_selected_tab (self);
 
   if (tab)
     {
+      display_uri = gig_tab_get_display_uri (tab);
       is_loading = gig_tab_is_loading (tab);
       web_view = gig_tab_get_web_view (tab);
     }
 
   gtk_button_set_icon_name (GTK_BUTTON (self->stop_reload_button), is_loading ? "process-stop-symbolic" : "view-refresh-symbolic");
 
-  gig_address_bar_set_web_view (GIG_ADDRESS_BAR (self->address_bar), web_view);
+  gig_address_bar_set_web_view (self->address_bar, web_view);
+
+  gig_address_entry_set_uri (entry, display_uri);
+  gig_address_entry_reset (entry);
+
+  gig_window_update_security_level (self);
+  gig_window_update_progress (self);
 
   gig_window_update_actions (self);
   gig_window_update_tab_actions (self);
@@ -949,8 +1046,32 @@ gig_window_init (GigWindow *self)
   self->tab_signals = g_signal_group_new (GIG_TYPE_TAB);
 
   g_signal_group_connect_object (self->tab_signals,
+                                 "notify::display-uri",
+                                 G_CALLBACK (gig_window_notify_tab_display_uri_cb),
+                                 self,
+                                 G_CONNECT_SWAPPED);
+
+  g_signal_group_connect_object (self->tab_signals,
+                                 "notify::security-level",
+                                 G_CALLBACK (gig_window_notify_tab_security_level_cb),
+                                 self,
+                                 G_CONNECT_SWAPPED);
+
+  g_signal_group_connect_object (self->tab_signals,
                                  "notify::is-empty",
                                  G_CALLBACK (gig_window_notify_tab_is_empty_cb),
+                                 self,
+                                 G_CONNECT_SWAPPED);
+
+  g_signal_group_connect_object (self->tab_signals,
+                                 "notify::is-loading",
+                                 G_CALLBACK (gig_window_notify_tab_is_loading_cb),
+                                 self,
+                                 G_CONNECT_SWAPPED);
+
+  g_signal_group_connect_object (self->tab_signals,
+                                 "notify::load-progress",
+                                 G_CALLBACK (gig_window_notify_tab_load_progress_cb),
                                  self,
                                  G_CONNECT_SWAPPED);
 

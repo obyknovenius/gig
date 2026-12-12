@@ -17,37 +17,6 @@ struct _GigAddressBar
 
 G_DEFINE_FINAL_TYPE (GigAddressBar, gig_address_bar, GTK_TYPE_WIDGET)
 
-static void gig_address_bar_update_progress (GigAddressBar *self);
-
-static void
-gig_address_bar_update_security_level (GigAddressBar *self)
-{
-  GigSecurityLevel security_level = GIG_SECURITY_LEVEL_UNKNOWN;
-
-  g_assert (GIG_IS_ADDRESS_BAR (self));
-
-  if (self->web_view)
-    security_level = gig_web_view_get_security_level (self->web_view);
-
-  gig_address_entry_set_security_level (self->entry, security_level);
-}
-
-static void
-gig_address_bar_update_progress (GigAddressBar *self)
-{
-  WebKitWebView *web_view;
-  gdouble fraction = 0.0;
-
-  g_assert (GIG_IS_ADDRESS_BAR (self));
-
-  web_view = WEBKIT_WEB_VIEW (self->web_view);
-
-  if (web_view && webkit_web_view_is_loading (web_view))
-    fraction = webkit_web_view_get_estimated_load_progress (web_view);
-
-  gig_address_entry_set_progress_fraction (self->entry, fraction);
-}
-
 static void
 gig_address_bar_entry_activate_cb (GigAddressBar *self,
                                    const gchar *uri,
@@ -81,50 +50,6 @@ gig_address_bar_web_view_decide_policy_cb (GigAddressBar *self,
     gig_address_bar_reset (self);
 
   return FALSE;
-}
-
-static void
-gig_address_bar_notify_web_view_display_uri_cb (GigAddressBar *self,
-                                                GParamSpec *pspec,
-                                                GigWebView *web_view)
-{
-  const gchar *uri;
-
-  g_assert (GIG_IS_ADDRESS_BAR (self));
-  g_assert (GIG_IS_WEB_VIEW (web_view));
-
-  uri = gig_web_view_get_display_uri (web_view);
-  gig_address_entry_set_uri (self->entry, uri);
-}
-
-static void
-gig_address_bar_notify_web_view_is_loading_cb (GigAddressBar *self,
-                                               GParamSpec *pspec,
-                                               GigWebView *web_view)
-{
-  g_assert (GIG_IS_ADDRESS_BAR (self));
-
-  gig_address_bar_update_progress (self);
-}
-
-static void
-gig_address_bar_notify_web_view_estimated_load_progress_cb (GigAddressBar *self,
-                                                            GParamSpec *pspec,
-                                                            GigWebView *web_view)
-{
-  g_assert (GIG_IS_ADDRESS_BAR (self));
-
-  gig_address_bar_update_progress (self);
-}
-
-static void
-gig_address_bar_notify_web_view_security_level_cb (GigAddressBar *self,
-                                                   GParamSpec *pspec,
-                                                   GigWebView *web_view)
-{
-  g_assert (GIG_IS_ADDRESS_BAR (self));
-
-  gig_address_bar_update_security_level (self);
 }
 
 static void
@@ -198,30 +123,6 @@ gig_address_bar_init (GigAddressBar *self)
                                  G_CALLBACK (gig_address_bar_web_view_decide_policy_cb),
                                  self,
                                  G_CONNECT_SWAPPED);
-
-  g_signal_group_connect_object (self->web_view_signals,
-                                 "notify::display-uri",
-                                 G_CALLBACK (gig_address_bar_notify_web_view_display_uri_cb),
-                                 self,
-                                 G_CONNECT_SWAPPED);
-
-  g_signal_group_connect_object (self->web_view_signals,
-                                 "notify::is-loading",
-                                 G_CALLBACK (gig_address_bar_notify_web_view_is_loading_cb),
-                                 self,
-                                 G_CONNECT_SWAPPED);
-
-  g_signal_group_connect_object (self->web_view_signals,
-                                 "notify::estimated-load-progress",
-                                 G_CALLBACK (gig_address_bar_notify_web_view_estimated_load_progress_cb),
-                                 self,
-                                 G_CONNECT_SWAPPED);
-
-  g_signal_group_connect_object (self->web_view_signals,
-                                 "notify::security-level",
-                                 G_CALLBACK (gig_address_bar_notify_web_view_security_level_cb),
-                                 self,
-                                 G_CONNECT_SWAPPED);
 }
 
 GigAddressBar *
@@ -234,8 +135,6 @@ void
 gig_address_bar_set_web_view (GigAddressBar *self,
                               GigWebView *web_view)
 {
-  const gchar *uri = NULL;
-
   g_return_if_fail (GIG_IS_ADDRESS_BAR (self));
   g_return_if_fail (!web_view || GIG_IS_WEB_VIEW (web_view));
 
@@ -245,15 +144,14 @@ gig_address_bar_set_web_view (GigAddressBar *self,
   g_signal_group_set_target (self->web_view_signals, web_view);
 
   gtk_widget_set_sensitive (GTK_WIDGET (self->entry), self->web_view != NULL);
+}
 
-  if (self->web_view)
-    uri = gig_web_view_get_display_uri (self->web_view);
-  gig_address_entry_set_uri (self->entry, uri);
+GigAddressEntry *
+gig_address_bar_get_entry (GigAddressBar *self)
+{
+  g_return_val_if_fail (GIG_IS_ADDRESS_BAR (self), NULL);
 
-  gig_address_entry_reset (self->entry);
-
-  gig_address_bar_update_security_level (self);
-  gig_address_bar_update_progress (self);
+  return self->entry;
 }
 
 void

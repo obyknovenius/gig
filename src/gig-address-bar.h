@@ -13,4 +13,6 @@ GigAddressBar *gig_address_bar_new (void);
 void gig_address_bar_set_web_view (GigAddressBar *self,
                                    GigWebView *web_view);
 
+GigAddressEntry *gig_address_bar_get_entry (GigAddressBar *self);
+
 G_END_DECLS
