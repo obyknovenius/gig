@@ -18,13 +18,19 @@ GigTab *gig_tab_duplicate (GigTab *self);
 
 GigWebView *gig_tab_get_web_view (GigTab *self);
 
+const gchar *gig_tab_get_display_uri (GigTab *self);
+
 const gchar *gig_tab_get_title (GigTab *self);
 
 GdkTexture *gig_tab_get_icon (GigTab *self);
 
+GigSecurityLevel gig_tab_get_security_level (GigTab *self);
+
 gboolean gig_tab_is_empty (GigTab *self);
 
 gboolean gig_tab_is_loading (GigTab *self);
+
+gdouble gig_tab_get_load_progress (GigTab *self);
 
 gboolean gig_tab_can_reload (GigTab *self);
 

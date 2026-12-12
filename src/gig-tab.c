@@ -2,9 +2,9 @@
 
 #include "gig-tab.h"
 
+#include "gig-enums.h"
 #include "gig-find-bar.h"
 #include "gig-floating-bar.h"
-#include "gig-enums.h"
 #include "gig-web-view.h"
 #include "gig-webkit-context-menu-utils.h"
 
@@ -30,10 +30,13 @@ enum
 {
   PROP_0,
   PROP_WEB_VIEW,
+  PROP_DISPLAY_URI,
   PROP_TITLE,
   PROP_ICON,
+  PROP_SECURITY_LEVEL,
   PROP_IS_EMPTY,
   PROP_IS_LOADING,
+  PROP_LOAD_PROGRESS,
   PROP_CAN_RELOAD,
   PROP_CAN_GO_BACK,
   PROP_CAN_GO_FORWARD,
@@ -110,6 +113,16 @@ gig_tab_notify_web_view_uri_cb (GigTab *self,
 }
 
 static void
+gig_tab_notify_web_view_display_uri_cb (GigTab *self,
+                                        GParamSpec *pspec,
+                                        GigWebView *web_view)
+{
+  g_assert (GIG_IS_TAB (self));
+
+  g_object_notify_by_pspec (G_OBJECT (self), properties[PROP_DISPLAY_URI]);
+}
+
+static void
 gig_tab_notify_web_view_title_cb (GigTab *self,
                                   GParamSpec *pspec,
                                   GigWebView *web_view)
@@ -130,6 +143,16 @@ gig_tab_notify_web_view_favicon_cb (GigTab *self,
 }
 
 static void
+gig_tab_notify_web_view_security_level_cb (GigTab *self,
+                                           GParamSpec *pspec,
+                                           GigWebView *web_view)
+{
+  g_assert (GIG_IS_TAB (self));
+
+  g_object_notify_by_pspec (G_OBJECT (self), properties[PROP_SECURITY_LEVEL]);
+}
+
+static void
 gig_tab_notify_web_view_is_loading_cb (GigTab *self,
                                        GParamSpec *pspec,
                                        GigWebView *web_view)
@@ -138,6 +161,16 @@ gig_tab_notify_web_view_is_loading_cb (GigTab *self,
 
   g_object_notify_by_pspec (G_OBJECT (self), properties[PROP_IS_LOADING]);
   g_object_notify_by_pspec (G_OBJECT (self), properties[PROP_CAN_RELOAD]);
+}
+
+static void
+gig_tab_notify_web_view_estimated_load_progress_cb (GigTab *self,
+                                                    GParamSpec *pspec,
+                                                    GigWebView *web_view)
+{
+  g_assert (GIG_IS_TAB (self));
+
+  g_object_notify_by_pspec (G_OBJECT (self), properties[PROP_LOAD_PROGRESS]);
 }
 
 static gboolean
@@ -356,6 +389,12 @@ gig_tab_constructed (GObject *object)
                            G_CONNECT_SWAPPED);
 
   g_signal_connect_object (self->web_view,
+                           "notify::display-uri",
+                           G_CALLBACK (gig_tab_notify_web_view_display_uri_cb),
+                           self,
+                           G_CONNECT_SWAPPED);
+
+  g_signal_connect_object (self->web_view,
                            "notify::title",
                            G_CALLBACK (gig_tab_notify_web_view_title_cb),
                            self,
@@ -368,8 +407,20 @@ gig_tab_constructed (GObject *object)
                            G_CONNECT_SWAPPED);
 
   g_signal_connect_object (self->web_view,
+                           "notify::security-level",
+                           G_CALLBACK (gig_tab_notify_web_view_security_level_cb),
+                           self,
+                           G_CONNECT_SWAPPED);
+
+  g_signal_connect_object (self->web_view,
                            "notify::is-loading",
                            G_CALLBACK (gig_tab_notify_web_view_is_loading_cb),
+                           self,
+                           G_CONNECT_SWAPPED);
+
+  g_signal_connect_object (self->web_view,
+                           "notify::estimated-load-progress",
+                           G_CALLBACK (gig_tab_notify_web_view_estimated_load_progress_cb),
                            self,
                            G_CONNECT_SWAPPED);
 
@@ -482,6 +533,10 @@ gig_tab_get_property (GObject *object,
       g_value_set_object (value, gig_tab_get_web_view (self));
       break;
 
+    case PROP_DISPLAY_URI:
+      g_value_set_string (value, gig_tab_get_display_uri (self));
+      break;
+
     case PROP_TITLE:
       g_value_set_string (value, gig_tab_get_title (self));
       break;
@@ -490,12 +545,20 @@ gig_tab_get_property (GObject *object,
       g_value_set_object (value, gig_tab_get_icon (self));
       break;
 
+    case PROP_SECURITY_LEVEL:
+      g_value_set_enum (value, gig_tab_get_security_level (self));
+      break;
+
     case PROP_IS_EMPTY:
       g_value_set_boolean (value, gig_tab_is_empty (self));
       break;
 
     case PROP_IS_LOADING:
       g_value_set_boolean (value, gig_tab_is_loading (self));
+      break;
+
+    case PROP_LOAD_PROGRESS:
+      g_value_set_double (value, gig_tab_get_load_progress (self));
       break;
 
     case PROP_CAN_RELOAD:
@@ -560,8 +623,15 @@ gig_tab_class_init (GigTabClass *klass)
                            GIG_TYPE_WEB_VIEW,
                            G_PARAM_READWRITE | G_PARAM_CONSTRUCT_ONLY | G_PARAM_STATIC_STRINGS);
 
+  properties[PROP_DISPLAY_URI] =
+      g_param_spec_string ("display-uri",
+                           NULL, NULL,
+                           NULL,
+                           G_PARAM_READABLE | G_PARAM_STATIC_STRINGS);
+
   properties[PROP_TITLE] =
-      g_param_spec_string ("title", NULL, NULL,
+      g_param_spec_string ("title",
+                           NULL, NULL,
                            NULL,
                            G_PARAM_READABLE | G_PARAM_STATIC_STRINGS);
 
@@ -570,6 +640,13 @@ gig_tab_class_init (GigTabClass *klass)
                            NULL, NULL,
                            GDK_TYPE_TEXTURE,
                            G_PARAM_READABLE | G_PARAM_STATIC_STRINGS);
+
+  properties[PROP_SECURITY_LEVEL] =
+      g_param_spec_enum ("security-level",
+                         NULL, NULL,
+                         GIG_TYPE_SECURITY_LEVEL,
+                         GIG_SECURITY_LEVEL_UNKNOWN,
+                         G_PARAM_READABLE | G_PARAM_STATIC_STRINGS);
 
   properties[PROP_IS_EMPTY] =
       g_param_spec_boolean ("is-empty",
@@ -582,6 +659,13 @@ gig_tab_class_init (GigTabClass *klass)
                             NULL, NULL,
                             FALSE,
                             G_PARAM_READABLE | G_PARAM_STATIC_STRINGS);
+
+  properties[PROP_LOAD_PROGRESS] =
+      g_param_spec_double ("load-progress",
+                           NULL, NULL,
+                           0.0, 1.0,
+                           0.0,
+                           G_PARAM_READABLE | G_PARAM_STATIC_STRINGS);
 
   properties[PROP_CAN_RELOAD] =
       g_param_spec_boolean ("can-reload",
@@ -708,6 +792,14 @@ gig_tab_get_web_view (GigTab *self)
 }
 
 const gchar *
+gig_tab_get_display_uri (GigTab *self)
+{
+  g_return_val_if_fail (GIG_IS_TAB (self), NULL);
+
+  return gig_web_view_get_display_uri (self->web_view);
+}
+
+const gchar *
 gig_tab_get_title (GigTab *self)
 {
   const gchar *title = NULL;
@@ -733,6 +825,14 @@ gig_tab_get_icon (GigTab *self)
   return webkit_web_view_get_favicon (WEBKIT_WEB_VIEW (self->web_view));
 }
 
+GigSecurityLevel
+gig_tab_get_security_level (GigTab *self)
+{
+  g_return_val_if_fail (GIG_IS_TAB (self), GIG_SECURITY_LEVEL_UNKNOWN);
+
+  return gig_web_view_get_security_level (self->web_view);
+}
+
 gboolean
 gig_tab_is_empty (GigTab *self)
 {
@@ -747,6 +847,14 @@ gig_tab_is_loading (GigTab *self)
   g_return_val_if_fail (GIG_IS_TAB (self), FALSE);
 
   return webkit_web_view_is_loading (WEBKIT_WEB_VIEW (self->web_view));
+}
+
+gdouble
+gig_tab_get_load_progress (GigTab *self)
+{
+  g_return_val_if_fail (GIG_IS_TAB (self), 0.0);
+
+  return webkit_web_view_get_estimated_load_progress (WEBKIT_WEB_VIEW (self->web_view));
 }
 
 void
