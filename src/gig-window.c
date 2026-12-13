@@ -382,6 +382,20 @@ gig_window_notify_tab_can_go_forward_cb (GigWindow *self,
   gtk_widget_action_set_enabled (GTK_WIDGET (self), "win.go-forward", gig_tab_can_go_forward (tab));
 }
 
+static void
+gig_window_tab_user_navigation_cb (GigWindow *self,
+                                   GigTab *tab)
+{
+  GigAddressEntry *entry;
+
+  g_assert (GIG_IS_WINDOW (self));
+  g_assert (GIG_IS_TAB (tab));
+
+  entry = gig_address_bar_get_entry (self->address_bar);
+
+  gig_address_entry_reset (entry);
+}
+
 static gboolean
 gig_window_tab_view_close_page_cb (GigWindow *self,
                                    AdwTabPage *page,
@@ -1090,6 +1104,12 @@ gig_window_init (GigWindow *self)
   g_signal_group_connect_object (self->tab_signals,
                                  "notify::can-go-forward",
                                  G_CALLBACK (gig_window_notify_tab_can_go_forward_cb),
+                                 self,
+                                 G_CONNECT_SWAPPED);
+
+  g_signal_group_connect_object (self->tab_signals,
+                                 "user-navigation",
+                                 G_CALLBACK (gig_window_tab_user_navigation_cb),
                                  self,
                                  G_CONNECT_SWAPPED);
 }

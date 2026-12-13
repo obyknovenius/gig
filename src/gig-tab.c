@@ -47,6 +47,7 @@ enum
 {
   OPEN_URI,
   OPEN_WEB_VIEW,
+  USER_NAVIGATION,
   CLOSE,
   N_SIGNALS
 };
@@ -191,6 +192,30 @@ gig_tab_web_view_leave_fullscreen_cb (GigTab *self,
   g_assert (GIG_IS_TAB (self));
 
   gtk_widget_set_visible (GTK_WIDGET (self->find_bar), TRUE);
+
+  return FALSE;
+}
+
+static gboolean
+gig_tab_web_view_decide_policy_cb (GigTab *self,
+                                   WebKitPolicyDecision *decision,
+                                   WebKitPolicyDecisionType decision_type,
+                                   GigWebView *web_view)
+{
+  WebKitNavigationAction *navigation_action;
+
+  g_assert (GIG_IS_TAB (self));
+
+  if (decision_type != WEBKIT_POLICY_DECISION_TYPE_NAVIGATION_ACTION)
+    return FALSE;
+
+  navigation_action =
+      webkit_navigation_policy_decision_get_navigation_action (WEBKIT_NAVIGATION_POLICY_DECISION (decision));
+
+  if (!webkit_navigation_action_is_user_gesture (navigation_action))
+    return FALSE;
+
+  g_signal_emit (self, signals[USER_NAVIGATION], 0);
 
   return FALSE;
 }
@@ -433,6 +458,12 @@ gig_tab_constructed (GObject *object)
   g_signal_connect_object (self->web_view,
                            "leave-fullscreen",
                            G_CALLBACK (gig_tab_web_view_leave_fullscreen_cb),
+                           self,
+                           G_CONNECT_SWAPPED);
+
+  g_signal_connect_object (self->web_view,
+                           "decide-policy",
+                           G_CALLBACK (gig_tab_web_view_decide_policy_cb),
                            self,
                            G_CONNECT_SWAPPED);
 
@@ -699,16 +730,6 @@ gig_tab_class_init (GigTabClass *klass)
                     G_TYPE_STRING | G_SIGNAL_TYPE_STATIC_SCOPE,
                     GIG_TYPE_OPEN_DISPOSITION);
 
-  signals[CLOSE] =
-      g_signal_new ("close",
-                    G_TYPE_FROM_CLASS (object_class),
-                    G_SIGNAL_RUN_LAST,
-                    0,
-                    NULL, NULL,
-                    NULL,
-                    G_TYPE_NONE,
-                    0);
-
   signals[OPEN_WEB_VIEW] =
       g_signal_new ("open-web-view",
                     G_TYPE_FROM_CLASS (object_class),
@@ -719,6 +740,26 @@ gig_tab_class_init (GigTabClass *klass)
                     G_TYPE_NONE,
                     1,
                     GIG_TYPE_WEB_VIEW);
+
+  signals[USER_NAVIGATION] =
+      g_signal_new ("user-navigation",
+                    G_TYPE_FROM_CLASS (object_class),
+                    G_SIGNAL_RUN_LAST,
+                    0,
+                    NULL, NULL,
+                    NULL,
+                    G_TYPE_NONE,
+                    0);
+
+  signals[CLOSE] =
+      g_signal_new ("close",
+                    G_TYPE_FROM_CLASS (object_class),
+                    G_SIGNAL_RUN_LAST,
+                    0,
+                    NULL, NULL,
+                    NULL,
+                    G_TYPE_NONE,
+                    0);
 
   gtk_widget_class_set_template_from_resource (widget_class, "/com/github/obyknovenius/Gig/gig-tab.ui");
   gtk_widget_class_set_layout_manager_type (widget_class, GTK_TYPE_BIN_LAYOUT);

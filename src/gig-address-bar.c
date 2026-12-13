@@ -11,8 +11,6 @@ struct _GigAddressBar
   GigAddressEntry *entry;
 
   GigWebView *web_view;
-
-  GSignalGroup *web_view_signals;
 };
 
 G_DEFINE_FINAL_TYPE (GigAddressBar, gig_address_bar, GTK_TYPE_WIDGET)
@@ -30,28 +28,6 @@ gig_address_bar_entry_activate_cb (GigAddressBar *self,
   gtk_widget_grab_focus (GTK_WIDGET (self->web_view));
 }
 
-static gboolean
-gig_address_bar_web_view_decide_policy_cb (GigAddressBar *self,
-                                           WebKitPolicyDecision *decision,
-                                           WebKitPolicyDecisionType decision_type,
-                                           GigWebView *web_view)
-{
-  WebKitNavigationAction *navigation_action;
-
-  g_assert (GIG_IS_ADDRESS_BAR (self));
-
-  if (decision_type != WEBKIT_POLICY_DECISION_TYPE_NAVIGATION_ACTION)
-    return FALSE;
-
-  navigation_action =
-      webkit_navigation_policy_decision_get_navigation_action (WEBKIT_NAVIGATION_POLICY_DECISION (decision));
-
-  if (webkit_navigation_action_is_user_gesture (navigation_action))
-    gig_address_bar_reset (self);
-
-  return FALSE;
-}
-
 static void
 gig_address_bar_dispose (GObject *object)
 {
@@ -59,25 +35,11 @@ gig_address_bar_dispose (GObject *object)
 
   g_assert (GIG_IS_ADDRESS_BAR (self));
 
-  g_signal_group_set_target (self->web_view_signals, NULL);
-
   g_clear_object (&self->web_view);
 
   gtk_widget_dispose_template (GTK_WIDGET (self), GIG_TYPE_ADDRESS_BAR);
 
   G_OBJECT_CLASS (gig_address_bar_parent_class)->dispose (object);
-}
-
-static void
-gig_address_bar_finalize (GObject *object)
-{
-  GigAddressBar *self = (GigAddressBar *) object;
-
-  g_assert (GIG_IS_ADDRESS_BAR (self));
-
-  g_clear_object (&self->web_view_signals);
-
-  G_OBJECT_CLASS (gig_address_bar_parent_class)->finalize (object);
 }
 
 static gboolean
@@ -97,7 +59,6 @@ gig_address_bar_class_init (GigAddressBarClass *klass)
   GtkWidgetClass *widget_class = GTK_WIDGET_CLASS (klass);
 
   object_class->dispose = gig_address_bar_dispose;
-  object_class->finalize = gig_address_bar_finalize;
 
   widget_class->grab_focus = gig_address_bar_grab_focus;
 
@@ -115,14 +76,6 @@ static void
 gig_address_bar_init (GigAddressBar *self)
 {
   gtk_widget_init_template (GTK_WIDGET (self));
-
-  self->web_view_signals = g_signal_group_new (GIG_TYPE_WEB_VIEW);
-
-  g_signal_group_connect_object (self->web_view_signals,
-                                 "decide-policy",
-                                 G_CALLBACK (gig_address_bar_web_view_decide_policy_cb),
-                                 self,
-                                 G_CONNECT_SWAPPED);
 }
 
 GigAddressBar *
@@ -140,8 +93,6 @@ gig_address_bar_set_web_view (GigAddressBar *self,
 
   if (!g_set_object (&self->web_view, web_view))
     return;
-
-  g_signal_group_set_target (self->web_view_signals, web_view);
 
   gtk_widget_set_sensitive (GTK_WIDGET (self->entry), self->web_view != NULL);
 }
