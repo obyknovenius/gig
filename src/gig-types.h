@@ -6,7 +6,6 @@
 
 G_BEGIN_DECLS
 
-typedef struct _GigAddressBar GigAddressBar;
 typedef struct _GigAddressEntry GigAddressEntry;
 typedef struct _GigApplication GigApplication;
 typedef struct _GigFindBar GigFindBar;

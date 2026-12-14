@@ -1,8 +1,0 @@
-using Gtk 4.0;
-
-template $GigAddressBar: Gtk.Widget {
-    $GigAddressEntry entry {
-        sensitive: false;
-        activate => $gig_address_bar_entry_activate_cb() swapped;
-    }
-}

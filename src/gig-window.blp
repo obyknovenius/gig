@@ -43,7 +43,10 @@ template $GigWindow: Adw.ApplicationWindow {
                     margin-start: 34;
                     margin-end: 34;
 
-                    $GigAddressBar address_bar {}
+                    $GigAddressEntry address_entry {
+                        sensitive: false;
+                        activate => $gig_window_address_entry_activate_cb() swapped;
+                    }
                 }
 
                 [end]
