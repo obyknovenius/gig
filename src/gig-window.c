@@ -6,7 +6,6 @@
 #include "gig-application.h"
 #include "gig-settings.h"
 #include "gig-tab.h"
-#include "gig-web-view.h"
 
 #include "history/gig-history-dialog.h"
 
@@ -482,17 +481,13 @@ gig_window_tab_open_uri_cb (GigWindow *self,
 }
 
 static void
-gig_window_tab_open_web_view_cb (GigWindow *self,
-                                 GigWebView *web_view,
-                                 GigTab *tab)
+gig_window_tab_open_tab_cb (GigWindow *self,
+                            GigTab *new_tab,
+                            GigTab *tab)
 {
-  GigTab *new_tab;
-
   g_assert (GIG_IS_WINDOW (self));
-  g_assert (GIG_IS_WEB_VIEW (web_view));
+  g_assert (GIG_IS_TAB (new_tab));
   g_assert (GIG_IS_TAB (tab));
-
-  new_tab = gig_tab_new_with_web_view (web_view);
 
   gig_window_add_tab (self, new_tab, tab, TRUE);
 }
@@ -531,8 +526,8 @@ gig_window_tab_view_page_attached_cb (GigWindow *self,
                            G_CONNECT_SWAPPED);
 
   g_signal_connect_object (tab,
-                           "open-web-view",
-                           G_CALLBACK (gig_window_tab_open_web_view_cb),
+                           "open-tab",
+                           G_CALLBACK (gig_window_tab_open_tab_cb),
                            self,
                            G_CONNECT_SWAPPED);
 
@@ -557,7 +552,7 @@ gig_window_tab_view_page_detached_cb (GigWindow *self,
   tab = GIG_TAB (adw_tab_page_get_child (page));
 
   g_signal_handlers_disconnect_by_func (tab, gig_window_tab_open_uri_cb, self);
-  g_signal_handlers_disconnect_by_func (tab, gig_window_tab_open_web_view_cb, self);
+  g_signal_handlers_disconnect_by_func (tab, gig_window_tab_open_tab_cb, self);
   g_signal_handlers_disconnect_by_func (tab, gig_window_tab_close_cb, self);
 
   if (adw_tab_view_get_n_pages (tab_view) == 0)

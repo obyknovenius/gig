@@ -46,7 +46,7 @@ enum
 enum
 {
   OPEN_URI,
-  OPEN_WEB_VIEW,
+  OPEN_TAB,
   USER_NAVIGATION,
   CLOSE,
   N_SIGNALS
@@ -68,6 +68,16 @@ static const GActionEntry actions[] = {
   { "open-uri-in-new-window", gig_tab_open_uri_in_new_window_action, "s" }
 };
 
+static GigTab *
+gig_tab_new_with_web_view (GigWebView *web_view)
+{
+  g_return_val_if_fail (GIG_IS_WEB_VIEW (web_view), NULL);
+
+  return g_object_new (GIG_TYPE_TAB,
+                       "web-view", web_view,
+                       NULL);
+}
+
 static void
 gig_tab_set_web_view (GigTab *self,
                       GigWebView *web_view)
@@ -82,8 +92,6 @@ gig_tab_set_web_view (GigTab *self,
 
   find_controller = webkit_web_view_get_find_controller (WEBKIT_WEB_VIEW (web_view));
   self->find_bar = gig_find_bar_new (find_controller);
-
-  g_object_notify_by_pspec (G_OBJECT (self), properties[PROP_WEB_VIEW]);
 }
 
 static void
@@ -310,6 +318,8 @@ static void
 gig_tab_web_view_ready_to_show_cb (GigTab *self,
                                    GigWebView *web_view)
 {
+  GigTab *new_tab;
+
   g_assert (GIG_IS_TAB (self));
   g_assert (GIG_IS_WEB_VIEW (web_view));
 
@@ -317,9 +327,11 @@ gig_tab_web_view_ready_to_show_cb (GigTab *self,
                                         gig_tab_web_view_ready_to_show_cb,
                                         self);
 
-  g_signal_emit (self, signals[OPEN_WEB_VIEW], 0, web_view);
+  new_tab = g_object_ref_sink (gig_tab_new_with_web_view (web_view));
 
-  g_assert (gtk_widget_get_parent (GTK_WIDGET (web_view)) != NULL);
+  g_signal_emit (self, signals[OPEN_TAB], 0, new_tab);
+
+  g_object_unref (new_tab);
 }
 
 static WebKitWebView *
@@ -560,10 +572,6 @@ gig_tab_get_property (GObject *object,
 
   switch (prop_id)
     {
-    case PROP_WEB_VIEW:
-      g_value_set_object (value, gig_tab_get_web_view (self));
-      break;
-
     case PROP_DISPLAY_URI:
       g_value_set_string (value, gig_tab_get_display_uri (self));
       break;
@@ -652,7 +660,7 @@ gig_tab_class_init (GigTabClass *klass)
       g_param_spec_object ("web-view",
                            NULL, NULL,
                            GIG_TYPE_WEB_VIEW,
-                           G_PARAM_READWRITE | G_PARAM_CONSTRUCT_ONLY | G_PARAM_STATIC_STRINGS);
+                           G_PARAM_WRITABLE | G_PARAM_CONSTRUCT_ONLY | G_PARAM_STATIC_STRINGS);
 
   properties[PROP_DISPLAY_URI] =
       g_param_spec_string ("display-uri",
@@ -730,8 +738,8 @@ gig_tab_class_init (GigTabClass *klass)
                     G_TYPE_STRING | G_SIGNAL_TYPE_STATIC_SCOPE,
                     GIG_TYPE_OPEN_DISPOSITION);
 
-  signals[OPEN_WEB_VIEW] =
-      g_signal_new ("open-web-view",
+  signals[OPEN_TAB] =
+      g_signal_new ("open-tab",
                     G_TYPE_FROM_CLASS (object_class),
                     G_SIGNAL_RUN_LAST,
                     0,
@@ -739,7 +747,7 @@ gig_tab_class_init (GigTabClass *klass)
                     NULL,
                     G_TYPE_NONE,
                     1,
-                    GIG_TYPE_WEB_VIEW);
+                    GIG_TYPE_TAB);
 
   signals[USER_NAVIGATION] =
       g_signal_new ("user-navigation",
@@ -807,29 +815,11 @@ gig_tab_new_for_uri (const gchar *uri)
 }
 
 GigTab *
-gig_tab_new_with_web_view (GigWebView *web_view)
-{
-  g_return_val_if_fail (GIG_IS_WEB_VIEW (web_view), NULL);
-
-  return g_object_new (GIG_TYPE_TAB,
-                       "web-view", web_view,
-                       NULL);
-}
-
-GigTab *
 gig_tab_duplicate (GigTab *self)
 {
   g_return_val_if_fail (GIG_IS_TAB (self), NULL);
 
   return gig_tab_new_with_web_view (gig_web_view_duplicate (self->web_view));
-}
-
-GigWebView *
-gig_tab_get_web_view (GigTab *self)
-{
-  g_return_val_if_fail (GIG_IS_TAB (self), NULL);
-
-  return self->web_view;
 }
 
 const gchar *

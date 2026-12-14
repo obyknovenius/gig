@@ -16,7 +16,6 @@ typedef struct _GigHistoryService GigHistoryService;
 typedef struct _GigHistoryVisit GigHistoryVisit;
 typedef struct _GigSettings GigSettings;
 typedef struct _GigTab GigTab;
-typedef struct _GigWebView GigWebView;
 typedef struct _GigWindow GigWindow;
 
 typedef enum _GigOpenDisposition
