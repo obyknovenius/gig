@@ -19,6 +19,4 @@ GigWebView *gig_web_view_duplicate (GigWebView *web_view);
 
 const gchar *gig_web_view_get_display_uri (GigWebView *web_view);
 
-GigSecurityLevel gig_web_view_get_security_level (GigWebView *web_view);
-
 G_END_DECLS

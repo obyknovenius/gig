@@ -20,6 +20,7 @@ struct _GigTab
   GigFindBar *find_bar;
 
   gboolean is_empty;
+  GigSecurityLevel security_level;
 
   GSimpleActionGroup *action_group;
 };
@@ -110,6 +111,20 @@ gig_tab_set_is_empty (GigTab *self,
 }
 
 static void
+gig_tab_set_security_level (GigTab *self,
+                            GigSecurityLevel security_level)
+{
+  g_assert (GIG_IS_TAB (self));
+
+  if (self->security_level == security_level)
+    return;
+
+  self->security_level = security_level;
+
+  g_object_notify_by_pspec (G_OBJECT (self), properties[PROP_SECURITY_LEVEL]);
+}
+
+static void
 gig_tab_notify_web_view_uri_cb (GigTab *self,
                                 GParamSpec *pspec,
                                 GigWebView *web_view)
@@ -149,16 +164,6 @@ gig_tab_notify_web_view_favicon_cb (GigTab *self,
   g_assert (GIG_IS_TAB (self));
 
   g_object_notify_by_pspec (G_OBJECT (self), properties[PROP_ICON]);
-}
-
-static void
-gig_tab_notify_web_view_security_level_cb (GigTab *self,
-                                           GParamSpec *pspec,
-                                           GigWebView *web_view)
-{
-  g_assert (GIG_IS_TAB (self));
-
-  g_object_notify_by_pspec (G_OBJECT (self), properties[PROP_SECURITY_LEVEL]);
 }
 
 static void
@@ -234,9 +239,27 @@ gig_tab_web_view_load_changed_cb (GigTab *self,
                                   WebKitWebView *web_view)
 {
   g_assert (GIG_IS_TAB (self));
+  g_assert (WEBKIT_IS_WEB_VIEW (web_view));
 
-  if (load_event == WEBKIT_LOAD_COMMITTED)
-    gig_tab_set_is_empty (self, FALSE);
+  switch (load_event)
+    {
+    case WEBKIT_LOAD_COMMITTED:
+      {
+        GTlsCertificate *certificate = NULL;
+        GTlsCertificateFlags tls_errors = 0;
+
+        gig_tab_set_is_empty (self, FALSE);
+
+        if (webkit_web_view_get_tls_info (web_view, &certificate, &tls_errors) && tls_errors == 0)
+          gig_tab_set_security_level (self, GIG_SECURITY_LEVEL_SECURE);
+        else
+          gig_tab_set_security_level (self, GIG_SECURITY_LEVEL_INSECURE);
+        break;
+      }
+
+    default:
+      break;
+    }
 }
 
 static void
@@ -440,12 +463,6 @@ gig_tab_constructed (GObject *object)
   g_signal_connect_object (self->web_view,
                            "notify::favicon",
                            G_CALLBACK (gig_tab_notify_web_view_favicon_cb),
-                           self,
-                           G_CONNECT_SWAPPED);
-
-  g_signal_connect_object (self->web_view,
-                           "notify::security-level",
-                           G_CALLBACK (gig_tab_notify_web_view_security_level_cb),
                            self,
                            G_CONNECT_SWAPPED);
 
@@ -784,6 +801,7 @@ static void
 gig_tab_init (GigTab *self)
 {
   self->is_empty = TRUE;
+  self->security_level = GIG_SECURITY_LEVEL_UNKNOWN;
 
   gtk_widget_init_template (GTK_WIDGET (self));
 
@@ -861,7 +879,7 @@ gig_tab_get_security_level (GigTab *self)
 {
   g_return_val_if_fail (GIG_IS_TAB (self), GIG_SECURITY_LEVEL_UNKNOWN);
 
-  return gig_web_view_get_security_level (self->web_view);
+  return self->security_level;
 }
 
 gboolean

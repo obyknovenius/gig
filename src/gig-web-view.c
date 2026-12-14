@@ -10,8 +10,6 @@ struct _GigWebView
   WebKitWebView parent_instance;
 
   gchar *pending_uri;
-
-  GigSecurityLevel security_level;
 };
 
 G_DEFINE_FINAL_TYPE (GigWebView, gig_web_view, WEBKIT_TYPE_WEB_VIEW)
@@ -21,25 +19,10 @@ enum
   PROP_0,
   PROP_PENDING_URI,
   PROP_DISPLAY_URI,
-  PROP_SECURITY_LEVEL,
   N_PROPS
 };
 
 static GParamSpec *properties[N_PROPS];
-
-static void
-gig_web_view_set_security_level (GigWebView *self,
-                                 GigSecurityLevel security_level)
-{
-  g_assert (GIG_IS_WEB_VIEW (self));
-
-  if (self->security_level == security_level)
-    return;
-
-  self->security_level = security_level;
-
-  g_object_notify_by_pspec (G_OBJECT (self), properties[PROP_SECURITY_LEVEL]);
-}
 
 static void
 gig_web_view_record_visit (GigWebView *self)
@@ -107,14 +90,6 @@ gig_web_view_web_view_load_changed_cb (GigWebView *self,
     {
     case WEBKIT_LOAD_COMMITTED:
       {
-        GTlsCertificate *certificate = NULL;
-        GTlsCertificateFlags tls_errors = 0;
-
-        if (webkit_web_view_get_tls_info (web_view, &certificate, &tls_errors) && tls_errors == 0)
-          gig_web_view_set_security_level (self, GIG_SECURITY_LEVEL_SECURE);
-        else
-          gig_web_view_set_security_level (self, GIG_SECURITY_LEVEL_INSECURE);
-
         gig_web_view_record_visit (self);
         break;
       }
@@ -226,10 +201,6 @@ gig_web_view_get_property (GObject *object,
       g_value_set_string (value, gig_web_view_get_display_uri (self));
       break;
 
-    case PROP_SECURITY_LEVEL:
-      g_value_set_enum (value, gig_web_view_get_security_level (self));
-      break;
-
     default:
       G_OBJECT_WARN_INVALID_PROPERTY_ID (object, prop_id, pspec);
     }
@@ -257,20 +228,12 @@ gig_web_view_class_init (GigWebViewClass *klass)
                            NULL,
                            G_PARAM_READABLE | G_PARAM_STATIC_STRINGS);
 
-  properties[PROP_SECURITY_LEVEL] =
-      g_param_spec_enum ("security-level",
-                         NULL, NULL,
-                         GIG_TYPE_SECURITY_LEVEL,
-                         GIG_SECURITY_LEVEL_UNKNOWN,
-                         G_PARAM_READABLE | G_PARAM_STATIC_STRINGS);
-
   g_object_class_install_properties (object_class, N_PROPS, properties);
 }
 
 static void
 gig_web_view_init (GigWebView *self)
 {
-  self->security_level = GIG_SECURITY_LEVEL_UNKNOWN;
 }
 
 WebKitSettings *
@@ -360,12 +323,4 @@ gig_web_view_get_display_uri (GigWebView *self)
     return uri;
 
   return self->pending_uri;
-}
-
-GigSecurityLevel
-gig_web_view_get_security_level (GigWebView *self)
-{
-  g_return_val_if_fail (GIG_IS_WEB_VIEW (self), GIG_SECURITY_LEVEL_UNKNOWN);
-
-  return self->security_level;
 }
