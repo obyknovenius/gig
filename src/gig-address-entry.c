@@ -1,7 +1,6 @@
 #include "gig-address-entry.h"
 
 #include "gig-address-completion.h"
-#include "gig-enums.h"
 #include "gig-uri-utils.h"
 
 struct _GigAddressEntry
@@ -31,19 +30,10 @@ G_DEFINE_FINAL_TYPE (GigAddressEntry, gig_address_entry, GTK_TYPE_WIDGET)
 
 enum
 {
-  PROP_0,
-  PROP_SECURITY_LEVEL,
-  PROP_PROGRESS_FRACTION,
-  N_PROPS,
-};
-
-enum
-{
   ACTIVATE,
   N_SIGNALS
 };
 
-static GParamSpec *properties[N_PROPS];
 static guint signals[N_SIGNALS];
 
 static void gig_address_entry_select_all (GigAddressEntry *self);
@@ -356,56 +346,6 @@ gig_address_entry_finalize (GObject *object)
 }
 
 static void
-gig_address_entry_get_property (GObject *object,
-                                guint prop_id,
-                                GValue *value,
-                                GParamSpec *pspec)
-{
-  GigAddressEntry *self = (GigAddressEntry *) object;
-
-  g_assert (GIG_IS_ADDRESS_ENTRY (self));
-
-  switch (prop_id)
-    {
-    case PROP_SECURITY_LEVEL:
-      g_value_set_enum (value, self->security_level);
-      return;
-
-    case PROP_PROGRESS_FRACTION:
-      g_value_set_double (value, self->progress_fraction);
-      return;
-
-    default:
-      G_OBJECT_WARN_INVALID_PROPERTY_ID (object, prop_id, pspec);
-    }
-}
-
-static void
-gig_address_entry_set_property (GObject *object,
-                                guint prop_id,
-                                const GValue *value,
-                                GParamSpec *pspec)
-{
-  GigAddressEntry *self = GIG_ADDRESS_ENTRY (object);
-
-  g_assert (GIG_IS_ADDRESS_ENTRY (self));
-
-  switch (prop_id)
-    {
-    case PROP_SECURITY_LEVEL:
-      gig_address_entry_set_security_level (self, g_value_get_enum (value));
-      break;
-
-    case PROP_PROGRESS_FRACTION:
-      gig_address_entry_set_progress_fraction (self, g_value_get_double (value));
-      break;
-
-    default:
-      G_OBJECT_WARN_INVALID_PROPERTY_ID (object, prop_id, pspec);
-    }
-}
-
-static void
 gig_address_entry_root (GtkWidget *widget)
 {
   GigAddressEntry *self = GIG_ADDRESS_ENTRY (widget);
@@ -646,8 +586,6 @@ gig_address_entry_class_init (GigAddressEntryClass *klass)
 
   object_class->dispose = gig_address_entry_dispose;
   object_class->finalize = gig_address_entry_finalize;
-  object_class->get_property = gig_address_entry_get_property;
-  object_class->set_property = gig_address_entry_set_property;
 
   widget_class->root = gig_address_entry_root;
   widget_class->unroot = gig_address_entry_unroot;
@@ -655,22 +593,6 @@ gig_address_entry_class_init (GigAddressEntryClass *klass)
   widget_class->size_allocate = gig_address_entry_size_allocate;
   widget_class->grab_focus = gig_address_entry_grab_focus;
   widget_class->css_changed = gig_address_entry_css_changed;
-
-  properties[PROP_SECURITY_LEVEL] =
-      g_param_spec_enum ("security-level",
-                         NULL, NULL,
-                         GIG_TYPE_SECURITY_LEVEL,
-                         GIG_SECURITY_LEVEL_UNKNOWN,
-                         G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
-
-  properties[PROP_PROGRESS_FRACTION] =
-      g_param_spec_double ("progress-fraction",
-                           NULL, NULL,
-                           0.0, 1.0,
-                           0.0,
-                           G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
-
-  g_object_class_install_properties (object_class, N_PROPS, properties);
 
   signals[ACTIVATE] =
       g_signal_new ("activate",
@@ -772,8 +694,6 @@ gig_address_entry_set_security_level (GigAddressEntry *self,
     }
 
   gtk_image_set_from_icon_name (GTK_IMAGE (self->security_level_icon), icon_name);
-
-  g_object_notify_by_pspec (G_OBJECT (self), properties[PROP_SECURITY_LEVEL]);
 }
 
 void
@@ -792,6 +712,4 @@ gig_address_entry_set_progress_fraction (GigAddressEntry *self,
   gtk_progress_bar_set_fraction (GTK_PROGRESS_BAR (self->progress_bar), fraction);
 
   gig_address_entry_update_appearance (self);
-
-  g_object_notify_by_pspec (G_OBJECT (self), properties[PROP_PROGRESS_FRACTION]);
 }
