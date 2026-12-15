@@ -20,6 +20,8 @@ struct _GigWindow
   AdwTabPage *menu_page;
 
   GSignalGroup *tab_signals;
+
+  guint hide_load_progress_timeout_id;
 };
 
 G_DEFINE_TYPE (GigWindow, gig_window, ADW_TYPE_APPLICATION_WINDOW)
@@ -141,19 +143,29 @@ gig_window_update_security_level (GigWindow *self)
 }
 
 static void
-gig_window_update_progress (GigWindow *self)
+gig_window_hide_load_progress_cb (gpointer user_data)
 {
-  GigTab *tab;
-  gdouble fraction = 0.0;
+  GigWindow *self = GIG_WINDOW (user_data);
 
   g_assert (GIG_IS_WINDOW (self));
 
-  tab = gig_window_get_selected_tab (self);
+  self->hide_load_progress_timeout_id = 0;
 
-  if (tab && gig_tab_is_loading (tab))
-    fraction = gig_tab_get_load_progress (tab);
+  gig_address_entry_set_progress_fraction (self->address_entry, 0.0);
+}
 
-  gig_address_entry_set_progress_fraction (self->address_entry, fraction);
+static void
+gig_window_show_load_progress (GigWindow *self,
+                               gdouble load_progress)
+{
+  g_assert (GIG_IS_WINDOW (self));
+
+  g_clear_handle_id (&self->hide_load_progress_timeout_id, g_source_remove);
+
+  gig_address_entry_set_progress_fraction (self->address_entry, load_progress);
+
+  if (load_progress == 1.0)
+    self->hide_load_progress_timeout_id = g_timeout_add_once (500, gig_window_hide_load_progress_cb, self);
 }
 
 static AdwTabPage *
@@ -330,17 +342,6 @@ gig_window_notify_tab_is_empty_cb (GigWindow *self,
 }
 
 static void
-gig_window_notify_tab_is_loading_cb (GigWindow *self,
-                                     GParamSpec *pspec,
-                                     GigTab *tab)
-{
-  g_assert (GIG_IS_WINDOW (self));
-  g_assert (GIG_IS_TAB (tab));
-
-  gig_window_update_progress (self);
-}
-
-static void
 gig_window_notify_tab_load_progress_cb (GigWindow *self,
                                         GParamSpec *pspec,
                                         GigTab *tab)
@@ -348,7 +349,7 @@ gig_window_notify_tab_load_progress_cb (GigWindow *self,
   g_assert (GIG_IS_WINDOW (self));
   g_assert (GIG_IS_TAB (tab));
 
-  gig_window_update_progress (self);
+  gig_window_show_load_progress (self, gig_tab_get_load_progress (tab));
 }
 
 static void
@@ -567,6 +568,7 @@ gig_window_notify_tab_view_selected_page_cb (GigWindow *self,
   GigTab *tab = NULL;
   const gchar *display_uri = NULL;
   gboolean is_loading = FALSE;
+  gdouble load_progress = 0.0;
 
   g_assert (GIG_IS_WINDOW (self));
   g_assert (ADW_IS_TAB_VIEW (tab_view));
@@ -577,6 +579,8 @@ gig_window_notify_tab_view_selected_page_cb (GigWindow *self,
     {
       display_uri = gig_tab_get_display_uri (tab);
       is_loading = gig_tab_is_loading (tab);
+      if (is_loading)
+        load_progress = gig_tab_get_load_progress (tab);
     }
 
   gtk_button_set_icon_name (GTK_BUTTON (self->stop_reload_button), is_loading ? "process-stop-symbolic" : "view-refresh-symbolic");
@@ -586,7 +590,8 @@ gig_window_notify_tab_view_selected_page_cb (GigWindow *self,
   gtk_widget_set_sensitive (GTK_WIDGET (self->address_entry), tab != NULL);
 
   gig_window_update_security_level (self);
-  gig_window_update_progress (self);
+
+  gig_window_show_load_progress (self, load_progress);
 
   gig_window_update_actions (self);
   gig_window_update_tab_actions (self);
@@ -931,6 +936,8 @@ gig_window_dispose (GObject *object)
 
   g_assert (GIG_IS_WINDOW (self));
 
+  g_clear_handle_id (&self->hide_load_progress_timeout_id, g_source_remove);
+
   g_signal_group_set_target (self->tab_signals, NULL);
 
   gtk_widget_dispose_template (GTK_WIDGET (self), GIG_TYPE_WINDOW);
@@ -1073,12 +1080,6 @@ gig_window_init (GigWindow *self)
   g_signal_group_connect_object (self->tab_signals,
                                  "notify::is-empty",
                                  G_CALLBACK (gig_window_notify_tab_is_empty_cb),
-                                 self,
-                                 G_CONNECT_SWAPPED);
-
-  g_signal_group_connect_object (self->tab_signals,
-                                 "notify::is-loading",
-                                 G_CALLBACK (gig_window_notify_tab_is_loading_cb),
                                  self,
                                  G_CONNECT_SWAPPED);
 
