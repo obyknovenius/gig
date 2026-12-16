@@ -949,6 +949,8 @@ gig_tab_reload (GigTab *self)
 {
   g_return_if_fail (GIG_IS_TAB (self));
 
+  g_signal_emit (self, signals[USER_NAVIGATION], 0);
+
   webkit_web_view_reload (WEBKIT_WEB_VIEW (self->web_view));
 }
 

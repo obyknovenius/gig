@@ -2,8 +2,8 @@
 
 #include "gig-window.h"
 
-#include "gig-address-entry.h"
 #include "gig-application.h"
+#include "gig-header-bar.h"
 #include "gig-settings.h"
 #include "gig-tab.h"
 
@@ -13,15 +13,12 @@ struct _GigWindow
 {
   AdwApplicationWindow parent_instance;
 
-  GtkButton *stop_reload_button;
-  GigAddressEntry *address_entry;
   AdwTabView *tab_view;
+  GigHeaderBar *header_bar;
 
   AdwTabPage *menu_page;
 
   GSignalGroup *tab_signals;
-
-  guint hide_load_progress_timeout_id;
 };
 
 G_DEFINE_TYPE (GigWindow, gig_window, ADW_TYPE_APPLICATION_WINDOW)
@@ -124,48 +121,6 @@ gig_window_update_actions (GigWindow *self)
   gtk_widget_action_set_enabled (GTK_WIDGET (self), "win.go-back", can_go_back);
   gtk_widget_action_set_enabled (GTK_WIDGET (self), "win.go-forward", can_go_forward);
   gtk_widget_action_set_enabled (GTK_WIDGET (self), "tab.find", can_find);
-}
-
-static void
-gig_window_update_security_level (GigWindow *self)
-{
-  GigTab *tab;
-  GigSecurityLevel security_level = GIG_SECURITY_LEVEL_UNKNOWN;
-
-  g_assert (GIG_IS_WINDOW (self));
-
-  tab = gig_window_get_selected_tab (self);
-
-  if (tab)
-    security_level = gig_tab_get_security_level (tab);
-
-  gig_address_entry_set_security_level (self->address_entry, security_level);
-}
-
-static void
-gig_window_hide_load_progress_cb (gpointer user_data)
-{
-  GigWindow *self = GIG_WINDOW (user_data);
-
-  g_assert (GIG_IS_WINDOW (self));
-
-  self->hide_load_progress_timeout_id = 0;
-
-  gig_address_entry_set_progress_fraction (self->address_entry, 0.0);
-}
-
-static void
-gig_window_show_load_progress (GigWindow *self,
-                               gdouble load_progress)
-{
-  g_assert (GIG_IS_WINDOW (self));
-
-  g_clear_handle_id (&self->hide_load_progress_timeout_id, g_source_remove);
-
-  gig_address_entry_set_progress_fraction (self->address_entry, load_progress);
-
-  if (load_progress == 1.0)
-    self->hide_load_progress_timeout_id = g_timeout_add_once (500, gig_window_hide_load_progress_cb, self);
 }
 
 static AdwTabPage *
@@ -282,51 +237,6 @@ gig_window_tab_overview_create_tab_cb (GigWindow *self,
 }
 
 static void
-gig_window_address_entry_activate_cb (GigWindow *self,
-                                      const gchar *uri,
-                                      GigAddressEntry *entry)
-{
-  GigTab *tab;
-
-  g_assert (GIG_IS_WINDOW (self));
-  g_assert (GIG_IS_ADDRESS_ENTRY (entry));
-
-  tab = gig_window_get_selected_tab (self);
-
-  if (tab)
-    {
-      gig_tab_load_uri (tab, uri);
-      gtk_widget_grab_focus (GTK_WIDGET (tab));
-    }
-}
-
-static void
-gig_window_notify_tab_display_uri_cb (GigWindow *self,
-                                      GParamSpec *pspec,
-                                      GigTab *tab)
-{
-  const gchar *display_uri;
-
-  g_assert (GIG_IS_WINDOW (self));
-  g_assert (GIG_IS_TAB (tab));
-
-  display_uri = gig_tab_get_display_uri (tab);
-
-  gig_address_entry_set_uri (self->address_entry, display_uri);
-}
-
-static void
-gig_window_notify_tab_security_level_cb (GigWindow *self,
-                                         GParamSpec *pspec,
-                                         GigTab *tab)
-{
-  g_assert (GIG_IS_WINDOW (self));
-  g_assert (GIG_IS_TAB (tab));
-
-  gig_window_update_security_level (self);
-}
-
-static void
 gig_window_notify_tab_is_empty_cb (GigWindow *self,
                                    GParamSpec *pspec,
                                    GigTab *tab)
@@ -342,34 +252,19 @@ gig_window_notify_tab_is_empty_cb (GigWindow *self,
 }
 
 static void
-gig_window_notify_tab_load_progress_cb (GigWindow *self,
-                                        GParamSpec *pspec,
-                                        GigTab *tab)
-{
-  g_assert (GIG_IS_WINDOW (self));
-  g_assert (GIG_IS_TAB (tab));
-
-  gig_window_show_load_progress (self, gig_tab_get_load_progress (tab));
-}
-
-static void
 gig_window_notify_tab_can_reload_cb (GigWindow *self,
                                      GParamSpec *pspec,
                                      GigTab *tab)
 {
-  gboolean is_loading;
   gboolean can_reload;
 
   g_assert (GIG_IS_WINDOW (self));
   g_assert (GIG_IS_TAB (tab));
 
-  is_loading = gig_tab_is_loading (tab);
   can_reload = gig_tab_can_reload (tab);
 
   gtk_widget_action_set_enabled (GTK_WIDGET (self), "win.stop-reload", can_reload);
   gtk_widget_action_set_enabled (GTK_WIDGET (self), "tab.reload", can_reload);
-
-  gtk_button_set_icon_name (GTK_BUTTON (self->stop_reload_button), is_loading ? "process-stop-symbolic" : "view-refresh-symbolic");
 }
 
 static void
@@ -392,16 +287,6 @@ gig_window_notify_tab_can_go_forward_cb (GigWindow *self,
   g_assert (GIG_IS_TAB (tab));
 
   gtk_widget_action_set_enabled (GTK_WIDGET (self), "win.go-forward", gig_tab_can_go_forward (tab));
-}
-
-static void
-gig_window_tab_user_navigation_cb (GigWindow *self,
-                                   GigTab *tab)
-{
-  g_assert (GIG_IS_WINDOW (self));
-  g_assert (GIG_IS_TAB (tab));
-
-  gig_address_entry_reset (self->address_entry);
 }
 
 static gboolean
@@ -566,40 +451,21 @@ gig_window_notify_tab_view_selected_page_cb (GigWindow *self,
                                              AdwTabView *tab_view)
 {
   GigTab *tab = NULL;
-  const gchar *display_uri = NULL;
-  gboolean is_loading = FALSE;
-  gdouble load_progress = 0.0;
 
   g_assert (GIG_IS_WINDOW (self));
   g_assert (ADW_IS_TAB_VIEW (tab_view));
 
   tab = gig_window_get_selected_tab (self);
 
-  if (tab)
-    {
-      display_uri = gig_tab_get_display_uri (tab);
-      is_loading = gig_tab_is_loading (tab);
-      if (is_loading)
-        load_progress = gig_tab_get_load_progress (tab);
-    }
-
-  gtk_button_set_icon_name (GTK_BUTTON (self->stop_reload_button), is_loading ? "process-stop-symbolic" : "view-refresh-symbolic");
-
-  gig_address_entry_set_uri (self->address_entry, display_uri);
-  gig_address_entry_reset (self->address_entry);
-  gtk_widget_set_sensitive (GTK_WIDGET (self->address_entry), tab != NULL);
-
-  gig_window_update_security_level (self);
-
-  gig_window_show_load_progress (self, load_progress);
-
   gig_window_update_actions (self);
   gig_window_update_tab_actions (self);
 
   g_signal_group_set_target (self->tab_signals, tab);
 
+  gig_header_bar_set_tab (self->header_bar, tab);
+
   if (tab && !gtk_widget_grab_focus (GTK_WIDGET (tab)))
-    gtk_widget_grab_focus (GTK_WIDGET (self->address_entry));
+    gtk_widget_grab_focus (GTK_WIDGET (self->header_bar));
 }
 
 static void
@@ -702,10 +568,7 @@ gig_window_stop_reload_action (GtkWidget *widget,
   if (gig_tab_is_loading (tab))
     gig_tab_stop_loading (tab);
   else
-    {
-      gig_address_entry_reset (self->address_entry);
-      gig_tab_reload (tab);
-    }
+    gig_tab_reload (tab);
 }
 
 static void
@@ -925,7 +788,6 @@ gig_window_reload_tab_action (GtkWidget *widget,
 
   tab = GIG_TAB (adw_tab_page_get_child (page));
 
-  gig_address_entry_reset (self->address_entry);
   gig_tab_reload (tab);
 }
 
@@ -936,11 +798,9 @@ gig_window_dispose (GObject *object)
 
   g_assert (GIG_IS_WINDOW (self));
 
-  g_clear_handle_id (&self->hide_load_progress_timeout_id, g_source_remove);
+  gtk_widget_dispose_template (GTK_WIDGET (self), GIG_TYPE_WINDOW);
 
   g_signal_group_set_target (self->tab_signals, NULL);
-
-  gtk_widget_dispose_template (GTK_WIDGET (self), GIG_TYPE_WINDOW);
 
   G_OBJECT_CLASS (gig_window_parent_class)->dispose (object);
 }
@@ -998,13 +858,11 @@ gig_window_class_init (GigWindowClass *klass)
 
   gtk_widget_class_set_template_from_resource (widget_class, "/com/github/obyknovenius/Gig/gig-window.ui");
 
-  gtk_widget_class_bind_template_child (widget_class, GigWindow, stop_reload_button);
-  gtk_widget_class_bind_template_child (widget_class, GigWindow, address_entry);
   gtk_widget_class_bind_template_child (widget_class, GigWindow, tab_view);
+  gtk_widget_class_bind_template_child (widget_class, GigWindow, header_bar);
 
   gtk_widget_class_bind_template_callback (widget_class, gig_window_notify_fullscreened_cb);
   gtk_widget_class_bind_template_callback (widget_class, gig_window_tab_overview_create_tab_cb);
-  gtk_widget_class_bind_template_callback (widget_class, gig_window_address_entry_activate_cb);
   gtk_widget_class_bind_template_callback (widget_class, gig_window_tab_view_close_page_cb);
   gtk_widget_class_bind_template_callback (widget_class, gig_window_tab_view_setup_menu_cb);
   gtk_widget_class_bind_template_callback (widget_class, gig_window_tab_view_create_window_cb);
@@ -1045,7 +903,7 @@ gig_window_class_init (GigWindowClass *klass)
   gtk_widget_class_add_binding_action (widget_class, GDK_KEY_w, GDK_CONTROL_MASK, "tab.close", NULL);
   gtk_widget_class_add_binding_action (widget_class, GDK_KEY_r, GDK_CONTROL_MASK, "tab.reload", NULL);
 
-  g_type_ensure (GIG_TYPE_ADDRESS_ENTRY);
+  g_type_ensure (GIG_TYPE_HEADER_BAR);
 }
 
 static void
@@ -1066,26 +924,8 @@ gig_window_init (GigWindow *self)
   self->tab_signals = g_signal_group_new (GIG_TYPE_TAB);
 
   g_signal_group_connect_object (self->tab_signals,
-                                 "notify::display-uri",
-                                 G_CALLBACK (gig_window_notify_tab_display_uri_cb),
-                                 self,
-                                 G_CONNECT_SWAPPED);
-
-  g_signal_group_connect_object (self->tab_signals,
-                                 "notify::security-level",
-                                 G_CALLBACK (gig_window_notify_tab_security_level_cb),
-                                 self,
-                                 G_CONNECT_SWAPPED);
-
-  g_signal_group_connect_object (self->tab_signals,
                                  "notify::is-empty",
                                  G_CALLBACK (gig_window_notify_tab_is_empty_cb),
-                                 self,
-                                 G_CONNECT_SWAPPED);
-
-  g_signal_group_connect_object (self->tab_signals,
-                                 "notify::load-progress",
-                                 G_CALLBACK (gig_window_notify_tab_load_progress_cb),
                                  self,
                                  G_CONNECT_SWAPPED);
 
@@ -1104,12 +944,6 @@ gig_window_init (GigWindow *self)
   g_signal_group_connect_object (self->tab_signals,
                                  "notify::can-go-forward",
                                  G_CALLBACK (gig_window_notify_tab_can_go_forward_cb),
-                                 self,
-                                 G_CONNECT_SWAPPED);
-
-  g_signal_group_connect_object (self->tab_signals,
-                                 "user-navigation",
-                                 G_CALLBACK (gig_window_tab_user_navigation_cb),
                                  self,
                                  G_CONNECT_SWAPPED);
 }

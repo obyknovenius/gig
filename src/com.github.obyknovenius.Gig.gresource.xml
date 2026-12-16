@@ -6,6 +6,7 @@
     <file preprocess="xml-stripblanks">gig-find-bar.ui</file>
     <file preprocess="xml-stripblanks">gig-find-entry.ui</file>
     <file preprocess="xml-stripblanks">gig-floating-bar.ui</file>
+    <file preprocess="xml-stripblanks">gig-header-bar.ui</file>
     <file preprocess="xml-stripblanks">gig-tab.ui</file>
     <file preprocess="xml-stripblanks">gig-window.ui</file>
 
