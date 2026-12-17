@@ -408,7 +408,7 @@ gig_address_entry_measure_icon (GtkWidget *icon,
   if (orientation == GTK_ORIENTATION_HORIZONTAL)
     {
       *minimum += icon_minimum;
-      *natural += icon_natural;
+      *natural = MAX (*natural, *minimum);
     }
   else
     {
