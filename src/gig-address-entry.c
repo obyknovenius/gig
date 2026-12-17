@@ -3,6 +3,7 @@
 #include "gig-address-completion.h"
 #include "gig-uri-utils.h"
 
+#define NATURAL_WIDTH 640
 #define TEXT_FADE_WIDTH 18.0f
 #define PROGRESS_ANIMATION_DURATION 250
 #define PROGRESS_HIDE_DELAY 500
@@ -442,7 +443,7 @@ gig_address_entry_measure_icon (GtkWidget *icon,
   if (orientation == GTK_ORIENTATION_HORIZONTAL)
     {
       *minimum += icon_minimum;
-      *natural = MAX (*natural, *minimum);
+      *natural += icon_natural;
     }
   else
     {
@@ -475,6 +476,9 @@ gig_address_entry_measure (GtkWidget *widget,
 
   gig_address_entry_measure_icon (GTK_WIDGET (self->clear_icon),
                                   orientation, minimum, natural);
+
+  if (orientation == GTK_ORIENTATION_HORIZONTAL)
+    *natural = MAX (*minimum, NATURAL_WIDTH);
 
   if (orientation == GTK_ORIENTATION_VERTICAL &&
       gtk_widget_should_layout (GTK_WIDGET (self->progress_bar)))
