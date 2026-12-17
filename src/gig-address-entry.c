@@ -3,6 +3,8 @@
 #include "gig-address-completion.h"
 #include "gig-uri-utils.h"
 
+#define FADE_WIDTH 18.0f
+
 struct _GigAddressEntry
 {
   GtkWidget parent_instance;
@@ -554,6 +556,84 @@ gig_address_entry_size_allocate (GtkWidget *widget,
     gtk_popover_present (GTK_POPOVER (self->completion));
 }
 
+static void
+gig_address_entry_snapshot_text (GigAddressEntry *self,
+                                 GtkWidget *text,
+                                 GtkSnapshot *snapshot)
+{
+  g_autoptr (PangoLayout) layout = NULL;
+  graphene_rect_t text_bounds;
+  gint uri_width;
+  gfloat text_right;
+  GskColorStop fade_stops[] = {
+    { .offset = 0, .color = { .alpha = 1 } },
+    { .offset = 1, .color = { .alpha = 0 } },
+  };
+
+  g_assert (GIG_IS_ADDRESS_ENTRY (self));
+  g_assert (GTK_IS_TEXT (text));
+  g_assert (GTK_IS_SNAPSHOT (snapshot));
+
+  if (!gig_address_entry_shows_uri (self))
+    {
+      gtk_widget_snapshot_child (GTK_WIDGET (self), text, snapshot);
+      return;
+    }
+
+  if (!gtk_widget_compute_bounds (text, GTK_WIDGET (self), &text_bounds))
+    g_assert_not_reached ();
+
+  layout = gtk_widget_create_pango_layout (text, self->uri);
+  pango_layout_get_pixel_size (layout, &uri_width, NULL);
+
+  if (uri_width <= text_bounds.size.width)
+    {
+      gtk_widget_snapshot_child (GTK_WIDGET (self), text, snapshot);
+      return;
+    }
+
+  text_right = text_bounds.origin.x + text_bounds.size.width;
+
+  gtk_snapshot_push_mask (snapshot, GSK_MASK_MODE_INVERTED_ALPHA);
+
+  gtk_snapshot_append_linear_gradient (snapshot,
+                                       &GRAPHENE_RECT_INIT (text_right - FADE_WIDTH, text_bounds.origin.y,
+                                                            FADE_WIDTH, text_bounds.size.height),
+                                       &GRAPHENE_POINT_INIT (text_right, 0),
+                                       &GRAPHENE_POINT_INIT (text_right - FADE_WIDTH, 0),
+                                       fade_stops,
+                                       G_N_ELEMENTS (fade_stops));
+
+  gtk_snapshot_pop (snapshot);
+
+  gtk_widget_snapshot_child (GTK_WIDGET (self), text, snapshot);
+
+  gtk_snapshot_pop (snapshot);
+}
+
+static void
+gig_address_entry_snapshot (GtkWidget *widget,
+                            GtkSnapshot *snapshot)
+{
+  GigAddressEntry *self = (GigAddressEntry *) widget;
+  GtkWidget *child;
+  GtkWidget *text;
+
+  g_assert (GIG_IS_ADDRESS_ENTRY (self));
+
+  text = GTK_WIDGET (self->text);
+
+  for (child = gtk_widget_get_first_child (widget);
+       child;
+       child = gtk_widget_get_next_sibling (child))
+    {
+      if (child == text)
+        gig_address_entry_snapshot_text (self, text, snapshot);
+      else
+        gtk_widget_snapshot_child (widget, child, snapshot);
+    }
+}
+
 static gboolean
 gig_address_entry_grab_focus (GtkWidget *widget)
 {
@@ -591,6 +671,7 @@ gig_address_entry_class_init (GigAddressEntryClass *klass)
   widget_class->unroot = gig_address_entry_unroot;
   widget_class->measure = gig_address_entry_measure;
   widget_class->size_allocate = gig_address_entry_size_allocate;
+  widget_class->snapshot = gig_address_entry_snapshot;
   widget_class->grab_focus = gig_address_entry_grab_focus;
   widget_class->css_changed = gig_address_entry_css_changed;
 
