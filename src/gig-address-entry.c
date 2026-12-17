@@ -3,7 +3,9 @@
 #include "gig-address-completion.h"
 #include "gig-uri-utils.h"
 
-#define FADE_WIDTH 18.0f
+#define TEXT_FADE_WIDTH 18.0f
+#define PROGRESS_ANIMATION_DURATION 250
+#define PROGRESS_HIDE_DELAY 500
 
 struct _GigAddressEntry
 {
@@ -20,10 +22,14 @@ struct _GigAddressEntry
   PangoAttrList *uri_attributes;
 
   GigSecurityLevel security_level;
+
   gdouble progress_fraction;
+  AdwAnimation *progress_animation;
+  guint hide_progress_timeout_id;
 
   gboolean contains_focus;
   gboolean modified;
+
   gboolean select_all;
   gint click_position;
 };
@@ -319,12 +325,40 @@ gig_address_entry_completion_activate_cb (GigAddressEntry *self,
 }
 
 static void
+gig_address_entry_hide_progress_cb (gpointer user_data)
+{
+  GigAddressEntry *self = GIG_ADDRESS_ENTRY (user_data);
+
+  g_assert (GIG_IS_ADDRESS_ENTRY (self));
+
+  self->hide_progress_timeout_id = 0;
+
+  gig_address_entry_set_progress_fraction (self, 0.0, FALSE);
+}
+
+static void
+gig_address_entry_schedule_hide_progress (GigAddressEntry *self)
+{
+  g_assert (GIG_IS_ADDRESS_ENTRY (self));
+
+  g_clear_handle_id (&self->hide_progress_timeout_id, g_source_remove);
+
+  if (self->progress_fraction == 1.0)
+    self->hide_progress_timeout_id = g_timeout_add_once (PROGRESS_HIDE_DELAY,
+                                                         gig_address_entry_hide_progress_cb,
+                                                         self);
+}
+
+static void
 gig_address_entry_dispose (GObject *object)
 {
   GigAddressEntry *self = GIG_ADDRESS_ENTRY (object);
   GtkWidget *child;
 
   g_assert (GIG_IS_ADDRESS_ENTRY (self));
+
+  g_clear_handle_id (&self->hide_progress_timeout_id, g_source_remove);
+  g_clear_object (&self->progress_animation);
 
   gtk_widget_dispose_template (GTK_WIDGET (self), GIG_TYPE_ADDRESS_ENTRY);
 
@@ -565,7 +599,7 @@ gig_address_entry_snapshot_text (GigAddressEntry *self,
   graphene_rect_t text_bounds;
   gint uri_width;
   gfloat text_right;
-  GskColorStop fade_stops[] = {
+  GskColorStop text_fade_stops[] = {
     { .offset = 0, .color = { .alpha = 1 } },
     { .offset = 1, .color = { .alpha = 0 } },
   };
@@ -597,12 +631,12 @@ gig_address_entry_snapshot_text (GigAddressEntry *self,
   gtk_snapshot_push_mask (snapshot, GSK_MASK_MODE_INVERTED_ALPHA);
 
   gtk_snapshot_append_linear_gradient (snapshot,
-                                       &GRAPHENE_RECT_INIT (text_right - FADE_WIDTH, text_bounds.origin.y,
-                                                            FADE_WIDTH, text_bounds.size.height),
+                                       &GRAPHENE_RECT_INIT (text_right - TEXT_FADE_WIDTH, text_bounds.origin.y,
+                                                            TEXT_FADE_WIDTH, text_bounds.size.height),
                                        &GRAPHENE_POINT_INIT (text_right, 0),
-                                       &GRAPHENE_POINT_INIT (text_right - FADE_WIDTH, 0),
-                                       fade_stops,
-                                       G_N_ELEMENTS (fade_stops));
+                                       &GRAPHENE_POINT_INIT (text_right - TEXT_FADE_WIDTH, 0),
+                                       text_fade_stops,
+                                       G_N_ELEMENTS (text_fade_stops));
 
   gtk_snapshot_pop (snapshot);
 
@@ -710,9 +744,24 @@ gig_address_entry_class_init (GigAddressEntryClass *klass)
 static void
 gig_address_entry_init (GigAddressEntry *self)
 {
+  AdwAnimationTarget *progress_animation_target;
+
   gtk_widget_init_template (GTK_WIDGET (self));
 
   self->click_position = -1;
+
+  progress_animation_target =
+      adw_property_animation_target_new (G_OBJECT (self->progress_bar), "fraction");
+  self->progress_animation =
+      adw_timed_animation_new (GTK_WIDGET (self), 0.0, 0.0, PROGRESS_ANIMATION_DURATION,
+                               progress_animation_target);
+  adw_timed_animation_set_easing (ADW_TIMED_ANIMATION (self->progress_animation),
+                                  ADW_LINEAR);
+  g_signal_connect_object (self->progress_animation,
+                           "done",
+                           G_CALLBACK (gig_address_entry_schedule_hide_progress),
+                           self,
+                           G_CONNECT_SWAPPED);
 
   gig_address_entry_update_appearance (self);
 }
@@ -779,18 +828,30 @@ gig_address_entry_set_security_level (GigAddressEntry *self,
 
 void
 gig_address_entry_set_progress_fraction (GigAddressEntry *self,
-                                         gdouble fraction)
+                                         gdouble fraction,
+                                         gboolean animate)
 {
   g_return_if_fail (GIG_IS_ADDRESS_ENTRY (self));
 
   fraction = CLAMP (fraction, 0.0, 1.0);
 
-  if (self->progress_fraction == fraction)
-    return;
+  if (self->progress_fraction != fraction)
+    {
+      AdwTimedAnimation *animation = ADW_TIMED_ANIMATION (self->progress_animation);
+      gdouble displayed_fraction = gtk_progress_bar_get_fraction (self->progress_bar);
 
-  self->progress_fraction = fraction;
+      self->progress_fraction = fraction;
 
-  gtk_progress_bar_set_fraction (GTK_PROGRESS_BAR (self->progress_bar), fraction);
+      adw_timed_animation_set_value_from (animation, displayed_fraction);
+      adw_timed_animation_set_value_to (animation, fraction);
+      adw_animation_play (self->progress_animation);
+
+      if (fraction < displayed_fraction)
+        animate = FALSE;
+    }
+
+  if (!animate)
+    adw_animation_skip (self->progress_animation);
 
   gig_address_entry_update_appearance (self);
 }

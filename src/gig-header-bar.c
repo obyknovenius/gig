@@ -12,37 +12,9 @@ struct _GigHeaderBar
   GigTab *tab;
 
   GSignalGroup *tab_signals;
-
-  guint hide_load_progress_timeout_id;
 };
 
 G_DEFINE_FINAL_TYPE (GigHeaderBar, gig_header_bar, GTK_TYPE_WIDGET)
-
-static void
-gig_header_bar_hide_load_progress_cb (gpointer user_data)
-{
-  GigHeaderBar *self = GIG_HEADER_BAR (user_data);
-
-  g_assert (GIG_IS_HEADER_BAR (self));
-
-  self->hide_load_progress_timeout_id = 0;
-
-  gig_address_entry_set_progress_fraction (self->address_entry, 0.0);
-}
-
-static void
-gig_header_bar_show_load_progress (GigHeaderBar *self,
-                                   gdouble load_progress)
-{
-  g_assert (GIG_IS_HEADER_BAR (self));
-
-  g_clear_handle_id (&self->hide_load_progress_timeout_id, g_source_remove);
-
-  gig_address_entry_set_progress_fraction (self->address_entry, load_progress);
-
-  if (load_progress == 1.0)
-    self->hide_load_progress_timeout_id = g_timeout_add_once (500, gig_header_bar_hide_load_progress_cb, self);
-}
 
 static void
 gig_header_bar_address_entry_activate_cb (GigHeaderBar *self,
@@ -104,7 +76,9 @@ gig_header_bar_notify_tab_load_progress_cb (GigHeaderBar *self,
   g_assert (GIG_IS_HEADER_BAR (self));
   g_assert (GIG_IS_TAB (tab));
 
-  gig_header_bar_show_load_progress (self, gig_tab_get_load_progress (tab));
+  gig_address_entry_set_progress_fraction (self->address_entry,
+                                           gig_tab_get_load_progress (tab),
+                                           TRUE);
 }
 
 static void
@@ -124,8 +98,6 @@ gig_header_bar_dispose (GObject *object)
   GtkWidget *child;
 
   g_assert (GIG_IS_HEADER_BAR (self));
-
-  g_clear_handle_id (&self->hide_load_progress_timeout_id, g_source_remove);
 
   gtk_widget_dispose_template (GTK_WIDGET (self), GIG_TYPE_HEADER_BAR);
 
@@ -250,7 +222,7 @@ gig_header_bar_set_tab (GigHeaderBar *self,
   gig_address_entry_set_uri (self->address_entry, display_uri);
   gig_address_entry_reset (self->address_entry);
   gig_address_entry_set_security_level (self->address_entry, security_level);
-  gig_header_bar_show_load_progress (self, load_progress);
+  gig_address_entry_set_progress_fraction (self->address_entry, load_progress, FALSE);
 
   gtk_button_set_icon_name (self->stop_reload_button,
                             is_loading

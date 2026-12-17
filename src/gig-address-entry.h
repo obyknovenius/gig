@@ -17,6 +17,7 @@ void gig_address_entry_set_security_level (GigAddressEntry *self,
                                            GigSecurityLevel level);
 
 void gig_address_entry_set_progress_fraction (GigAddressEntry *self,
-                                              gdouble fraction);
+                                              gdouble fraction,
+                                              gboolean animate);
 
 G_END_DECLS
