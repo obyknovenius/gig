@@ -1,7 +1,7 @@
 #include "gig-address-completion.h"
 
 #include "gig-application.h"
-
+#include "history/gig-history-page.h"
 #include "history/gig-history-service.h"
 
 struct _GigAddressCompletion
@@ -26,14 +26,14 @@ gig_address_completion_list_view_activate_cb (GigAddressCompletion *self,
                                               guint position,
                                               GtkListView *list_view)
 {
-  g_autoptr (GtkStringObject) item = NULL;
+  g_autoptr (GigHistoryPage) page = NULL;
 
   g_assert (GIG_IS_ADDRESS_COMPLETION (self));
 
-  item = g_list_model_get_item (G_LIST_MODEL (self->selection), position);
+  page = g_list_model_get_item (G_LIST_MODEL (self->selection), position);
 
   g_signal_emit (self, signals[ACTIVATE], 0,
-                 gtk_string_object_get_string (item));
+                 gig_history_page_get_uri (page));
 }
 
 static void

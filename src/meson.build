@@ -13,6 +13,7 @@ gig_sources = [
   'gig-webkit-context-menu-utils.c',
   'gig-window.c',
   'history/gig-history-dialog.c',
+  'history/gig-history-page.c',
   'history/gig-history-service.c',
   'history/gig-history-visit.c',
   'main.c',

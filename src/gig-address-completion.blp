@@ -17,10 +17,25 @@ template $GigAddressCompletion: Gtk.Popover {
 
             factory: Gtk.BuilderListItemFactory {
                 template Gtk.ListItem {
-                    child: Gtk.Label {
-                        xalign: 0;
-                        ellipsize: end;
-                        label: bind template.item as <Gtk.StringObject>.string;
+                    child: Gtk.Box {
+                        orientation: vertical;
+
+                        Gtk.Label {
+                            xalign: 0;
+                            ellipsize: end;
+                            label: bind template.item as <$GigHistoryPage>.title;
+                        }
+
+                        Gtk.Label {
+                            xalign: 0;
+                            ellipsize: end;
+                            label: bind template.item as <$GigHistoryPage>.uri;
+
+                            styles [
+                                "caption",
+                                "dimmed",
+                            ]
+                        }
                     };
                 }
             };
@@ -29,5 +44,6 @@ template $GigAddressCompletion: Gtk.Popover {
 
     styles [
         "menu",
+        "address-completion",
     ]
 }

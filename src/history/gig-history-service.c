@@ -1,5 +1,6 @@
 #include "gig-history-service.h"
 
+#include "gig-history-page.h"
 #include "gig-history-visit.h"
 
 #include <sqlite3.h>
@@ -403,17 +404,18 @@ gig_history_service_find_most_visited (GigHistoryService *self,
                                        GError **error)
 {
   g_autoptr (sqlite3_stmt) stmt = NULL;
-  g_autoptr (GtkStringList) pages = NULL;
+  g_autoptr (GListStore) pages = NULL;
   gint rc;
 
   g_return_val_if_fail (GIG_IS_HISTORY_SERVICE (self), NULL);
   g_return_val_if_fail (error == NULL || *error == NULL, NULL);
 
   stmt = gig_history_service_prepare (self,
-                                      "SELECT uri "
+                                      "SELECT uri, title "
                                       "FROM pages "
                                       "WHERE ?1 IS NULL "
                                       "   OR instr (lower (uri), lower (?1)) > 0 "
+                                      "   OR instr (lower (title), lower (?1)) > 0 "
                                       "ORDER BY visit_count DESC, last_visit_time DESC "
                                       "LIMIT ?2",
                                       error);
@@ -426,13 +428,15 @@ gig_history_service_find_most_visited (GigHistoryService *self,
   sqlite3_bind_text (stmt, 1, search, -1, SQLITE_STATIC);
   sqlite3_bind_int64 (stmt, 2, limit);
 
-  pages = gtk_string_list_new (NULL);
+  pages = g_list_store_new (GIG_TYPE_HISTORY_PAGE);
 
   while ((rc = sqlite3_step (stmt)) == SQLITE_ROW)
     {
       const gchar *uri = (const gchar *) sqlite3_column_text (stmt, 0);
+      const gchar *title = (const gchar *) sqlite3_column_text (stmt, 1);
+      g_autoptr (GigHistoryPage) page = gig_history_page_new (uri, title);
 
-      gtk_string_list_append (pages, uri);
+      g_list_store_append (pages, page);
     }
 
   if (rc != SQLITE_DONE)
