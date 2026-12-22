@@ -34,14 +34,10 @@ floatingbar label {
     border-radius: 9px;
 }
 
-
-/* TODO: Make completion rows their own widget with the address-completion-row
- * CSS name, like GTK's emoji-completion-row, and select it instead of the
- * row's child box. */
-popover.address-completion listview>row>box {
+address-completion-row {
     border-spacing: 3px;
 }
 
-popover.address-completion listview>row>box>.caption {
+address-completion-row>.caption {
     line-height: normal;
 }

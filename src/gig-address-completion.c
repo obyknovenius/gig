@@ -1,5 +1,6 @@
 #include "gig-address-completion.h"
 
+#include "gig-address-completion-row.h"
 #include "gig-application.h"
 #include "history/gig-history-page.h"
 #include "history/gig-history-service.h"
@@ -72,6 +73,8 @@ gig_address_completion_class_init (GigAddressCompletionClass *klass)
   gtk_widget_class_bind_template_child (widget_class, GigAddressCompletion, selection);
 
   gtk_widget_class_bind_template_callback (widget_class, gig_address_completion_list_view_activate_cb);
+
+  g_type_ensure (GIG_TYPE_ADDRESS_COMPLETION_ROW);
 }
 
 static void

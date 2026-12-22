@@ -1,0 +1,24 @@
+using Gtk 4.0;
+
+template $GigAddressCompletionRow: Gtk.Widget {
+    layout-manager: Gtk.BoxLayout {
+        orientation: vertical;
+    };
+
+    Gtk.Label {
+        xalign: 0;
+        ellipsize: end;
+        label: bind template.title;
+    }
+
+    Gtk.Label {
+        xalign: 0;
+        ellipsize: end;
+        label: bind template.uri;
+
+        styles [
+            "caption",
+            "dimmed",
+        ]
+    }
+}

@@ -1,4 +1,5 @@
 gig_sources = [
+  'gig-address-completion-row.c',
   'gig-address-completion.c',
   'gig-address-entry.c',
   'gig-application.c',
@@ -32,6 +33,7 @@ blueprints = custom_target(
   'blueprints',
   input: files(
     'history/gig-history-dialog.blp',
+    'gig-address-completion-row.blp',
     'gig-address-completion.blp',
     'gig-address-entry.blp',
     'gig-find-bar.blp',

@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <gresources>
   <gresource prefix="/com/github/obyknovenius/Gig">
+    <file preprocess="xml-stripblanks">gig-address-completion-row.ui</file>
     <file preprocess="xml-stripblanks">gig-address-completion.ui</file>
     <file preprocess="xml-stripblanks">gig-address-entry.ui</file>
     <file preprocess="xml-stripblanks">gig-find-bar.ui</file>
