@@ -98,6 +98,20 @@ gig_window_new_sibling (GigWindow *self)
 }
 
 static void
+gig_window_update_title (GigWindow *self,
+                         GigTab *tab)
+{
+  g_autofree gchar *title = NULL;
+
+  g_assert (GIG_IS_WINDOW (self));
+
+  if (tab)
+    title = g_strdup_printf ("%s - Side Gig", gig_tab_get_title (tab));
+
+  gtk_window_set_title (GTK_WINDOW (self), title ? title : "Side Gig");
+}
+
+static void
 gig_window_update_actions (GigWindow *self)
 {
   GigTab *tab = NULL;
@@ -234,6 +248,17 @@ gig_window_tab_overview_create_tab_cb (GigWindow *self,
   gig_window_add_tab (self, tab, NULL, FALSE);
 
   return adw_tab_view_get_page (self->tab_view, GTK_WIDGET (tab));
+}
+
+static void
+gig_window_notify_tab_title_cb (GigWindow *self,
+                                GParamSpec *pspec,
+                                GigTab *tab)
+{
+  g_assert (GIG_IS_WINDOW (self));
+  g_assert (GIG_IS_TAB (tab));
+
+  gig_window_update_title (self, tab);
 }
 
 static void
@@ -456,6 +481,8 @@ gig_window_notify_tab_view_selected_page_cb (GigWindow *self,
   g_assert (ADW_IS_TAB_VIEW (tab_view));
 
   tab = gig_window_get_selected_tab (self);
+
+  gig_window_update_title (self, tab);
 
   gig_window_update_actions (self);
   gig_window_update_tab_actions (self);
@@ -922,6 +949,12 @@ gig_window_init (GigWindow *self)
   gig_window_update_actions (self);
 
   self->tab_signals = g_signal_group_new (GIG_TYPE_TAB);
+
+  g_signal_group_connect_object (self->tab_signals,
+                                 "notify::title",
+                                 G_CALLBACK (gig_window_notify_tab_title_cb),
+                                 self,
+                                 G_CONNECT_SWAPPED);
 
   g_signal_group_connect_object (self->tab_signals,
                                  "notify::is-empty",
