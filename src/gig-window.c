@@ -74,8 +74,8 @@ gig_window_inherit_state (GigWindow *self,
   gint width, height;
   gboolean maximized;
 
-  g_return_if_fail (GIG_IS_WINDOW (self));
-  g_return_if_fail (GIG_IS_WINDOW (source));
+  g_assert (GIG_IS_WINDOW (self));
+  g_assert (GIG_IS_WINDOW (source));
 
   gig_window_capture_state (source, &width, &height, &maximized);
   gig_window_apply_state (self, width, height, maximized);
@@ -366,7 +366,7 @@ gig_window_tab_open_uri_cb (GigWindow *self,
 
   g_assert (GIG_IS_WINDOW (self));
   g_assert (GIG_IS_TAB (tab));
-  g_return_if_fail (uri != NULL);
+  g_assert (uri != NULL);
 
   new_tab = gig_tab_new_for_uri (uri);
 

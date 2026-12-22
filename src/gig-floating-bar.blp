@@ -3,6 +3,8 @@ using Gtk 4.0;
 template $GigFloatingBar: Gtk.Widget {
     can-target: false;
 
+    layout-manager: Gtk.BinLayout {};
+
     Gtk.Revealer revealer {
         transition-type: fade_slide_down;
 

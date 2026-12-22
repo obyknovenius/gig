@@ -72,7 +72,7 @@ static const GActionEntry actions[] = {
 static GigTab *
 gig_tab_new_with_web_view (GigWebView *web_view)
 {
-  g_return_val_if_fail (GIG_IS_WEB_VIEW (web_view), NULL);
+  g_assert (GIG_IS_WEB_VIEW (web_view));
 
   return g_object_new (GIG_TYPE_TAB,
                        "web-view", web_view,
@@ -667,9 +667,9 @@ gig_tab_class_init (GigTabClass *klass)
 
   object_class->constructed = gig_tab_constructed;
   object_class->dispose = gig_tab_dispose;
-  object_class->set_property = gig_tab_set_property;
-  object_class->get_property = gig_tab_get_property;
   object_class->finalize = gig_tab_finalize;
+  object_class->get_property = gig_tab_get_property;
+  object_class->set_property = gig_tab_set_property;
 
   widget_class->grab_focus = gig_tab_grab_focus;
 
@@ -787,7 +787,6 @@ gig_tab_class_init (GigTabClass *klass)
                     0);
 
   gtk_widget_class_set_template_from_resource (widget_class, "/com/github/obyknovenius/Gig/gig-tab.ui");
-  gtk_widget_class_set_layout_manager_type (widget_class, GTK_TYPE_BIN_LAYOUT);
 
   gtk_widget_class_bind_template_child (widget_class, GigTab, toolbar_view);
   gtk_widget_class_bind_template_child (widget_class, GigTab, stack);

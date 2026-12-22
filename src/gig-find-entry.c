@@ -42,6 +42,8 @@ static void gig_find_entry_search_timeout_cb (gpointer user_data);
 static void
 gig_find_entry_reset_timeout (GigFindEntry *self)
 {
+  g_assert (GIG_IS_FIND_ENTRY (self));
+
   g_clear_handle_id (&self->search_timeout_id, g_source_remove);
 
   self->search_timeout_id = g_timeout_add_once (self->search_delay,
@@ -208,9 +210,10 @@ gig_find_entry_class_init (GigFindEntryClass *klass)
   GObjectClass *object_class = G_OBJECT_CLASS (klass);
   GtkWidgetClass *widget_class = GTK_WIDGET_CLASS (klass);
 
+  object_class->dispose = gig_find_entry_dispose;
   object_class->get_property = gig_find_entry_get_property;
   object_class->set_property = gig_find_entry_set_property;
-  object_class->dispose = gig_find_entry_dispose;
+
   widget_class->grab_focus = gig_find_entry_grab_focus;
 
   properties[PROP_OCCURRENCE_COUNT] =
@@ -218,14 +221,14 @@ gig_find_entry_class_init (GigFindEntryClass *klass)
                          NULL, NULL,
                          0, G_MAXUINT,
                          0,
-                         G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
+                         G_PARAM_READWRITE | G_PARAM_EXPLICIT_NOTIFY | G_PARAM_STATIC_STRINGS);
 
   properties[PROP_OCCURRENCE_POSITION] =
       g_param_spec_uint ("occurrence-position",
                          NULL, NULL,
                          0, G_MAXUINT,
                          0,
-                         G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS);
+                         G_PARAM_READWRITE | G_PARAM_EXPLICIT_NOTIFY | G_PARAM_STATIC_STRINGS);
 
   g_object_class_install_properties (object_class, N_PROPS, properties);
 
@@ -257,7 +260,6 @@ gig_find_entry_class_init (GigFindEntryClass *klass)
                                        NULL);
 
   gtk_widget_class_set_template_from_resource (widget_class, "/com/github/obyknovenius/Gig/gig-find-entry.ui");
-  gtk_widget_class_set_layout_manager_type (widget_class, GTK_TYPE_BOX_LAYOUT);
   gtk_widget_class_set_css_name (widget_class, "entry");
   gtk_widget_class_set_accessible_role (widget_class, GTK_ACCESSIBLE_ROLE_SEARCH_BOX);
 

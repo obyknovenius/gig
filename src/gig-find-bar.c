@@ -226,7 +226,6 @@ gig_find_bar_class_init (GigFindBarClass *klass)
   g_object_class_install_properties (object_class, N_PROPS, properties);
 
   gtk_widget_class_set_template_from_resource (widget_class, "/com/github/obyknovenius/Gig/gig-find-bar.ui");
-  gtk_widget_class_set_layout_manager_type (widget_class, GTK_TYPE_BIN_LAYOUT);
   gtk_widget_class_set_css_name (widget_class, "findbar");
 
   gtk_widget_class_bind_template_child (widget_class, GigFindBar, center_box);
@@ -255,6 +254,8 @@ gig_find_bar_init (GigFindBar *self)
 GigFindBar *
 gig_find_bar_new (WebKitFindController *find_controller)
 {
+  g_return_val_if_fail (WEBKIT_IS_FIND_CONTROLLER (find_controller), NULL);
+
   return g_object_new (GIG_TYPE_FIND_BAR,
                        "find-controller", find_controller,
                        NULL);

@@ -144,7 +144,6 @@ gig_header_bar_class_init (GigHeaderBarClass *klass)
   widget_class->grab_focus = gig_header_bar_grab_focus;
 
   gtk_widget_class_set_template_from_resource (widget_class, "/com/github/obyknovenius/Gig/gig-header-bar.ui");
-  gtk_widget_class_set_layout_manager_type (widget_class, GTK_TYPE_BIN_LAYOUT);
 
   gtk_widget_class_bind_template_child (widget_class, GigHeaderBar, stop_reload_button);
   gtk_widget_class_bind_template_child (widget_class, GigHeaderBar, address_entry);

@@ -1,6 +1,8 @@
 using Gtk 4.0;
 
 template $GigFindEntry: Gtk.Widget {
+    layout-manager: Gtk.BoxLayout {};
+
     Gtk.Image {
         icon-name: "edit-find-symbolic";
         sensitive: false;

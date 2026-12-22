@@ -212,9 +212,9 @@ gig_web_view_class_init (GigWebViewClass *klass)
   GObjectClass *object_class = G_OBJECT_CLASS (klass);
 
   object_class->constructed = gig_web_view_constructed;
-  object_class->set_property = gig_web_view_set_property;
-  object_class->get_property = gig_web_view_get_property;
   object_class->finalize = gig_web_view_finalize;
+  object_class->get_property = gig_web_view_get_property;
+  object_class->set_property = gig_web_view_set_property;
 
   properties[PROP_PENDING_URI] =
       g_param_spec_string ("pending-uri",
