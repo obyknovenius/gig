@@ -14,8 +14,8 @@ struct _GigAddressEntry
 
   GtkText *text;
   GtkImage *find_icon;
-  GtkImage *clear_icon;
   GtkImage *security_level_icon;
+  GtkImage *go_icon;
   GtkProgressBar *progress_bar;
   GigAddressCompletion *completion;
 
@@ -95,8 +95,8 @@ gig_address_entry_update_appearance (GigAddressEntry *self)
     gtk_text_set_attributes (self->text, attributes);
 
   gtk_widget_set_visible (GTK_WIDGET (self->find_icon), !shows_uri);
-  gtk_widget_set_visible (GTK_WIDGET (self->clear_icon), !shows_uri && has_text);
   gtk_widget_set_visible (GTK_WIDGET (self->security_level_icon), shows_uri);
+  gtk_widget_set_visible (GTK_WIDGET (self->go_icon), self->modified && has_text);
   gtk_widget_set_visible (GTK_WIDGET (self->progress_bar),
                           shows_uri && self->progress_fraction > 0.0);
 }
@@ -135,7 +135,7 @@ gig_address_entry_update_uri_attributes (GigAddressEntry *self)
           CLAMP (color.alpha * dim_opacity * 65535. + 0.5, 0, 65535));
       pango_attr_list_insert (attributes, attribute);
 
-      domain = gig_get_base_domain (self->uri, &start_index, &end_index);
+      domain = gig_uri_get_base_domain (self->uri, &start_index, &end_index);
       if (domain)
         {
           attribute = pango_attr_foreground_alpha_new (0);
@@ -293,26 +293,33 @@ gig_address_entry_text_activate_cb (GigAddressEntry *self,
   g_assert (GIG_IS_ADDRESS_ENTRY (self));
 
   text = gtk_editable_get_text (GTK_EDITABLE (widget));
-  if (!text || text[0] == '\0')
+  if (text[0] == '\0')
     return;
 
-  uri = gig_fixup_uri (text);
-  if (!uri)
-    uri = gig_build_search_uri (text);
+  uri = gig_uri_from_text (text);
 
   gig_address_entry_activate (self, uri);
 }
 
 static void
-gig_address_entry_clear_released_cb (GigAddressEntry *self,
-                                     gint n_press,
-                                     gdouble x,
-                                     gdouble y,
-                                     GtkGestureClick *gesture_click)
+gig_address_entry_go_released_cb (GigAddressEntry *self,
+                                  gint n_press,
+                                  gdouble x,
+                                  gdouble y,
+                                  GtkGestureClick *gesture_click)
 {
+  const gchar *text;
+  g_autofree gchar *uri = NULL;
+
   g_assert (GIG_IS_ADDRESS_ENTRY (self));
 
-  gtk_editable_delete_text (GTK_EDITABLE (self->text), 0, -1);
+  text = gtk_editable_get_text (GTK_EDITABLE (self->text));
+  if (text[0] == '\0')
+    return;
+
+  uri = gig_uri_from_text (text);
+
+  gig_address_entry_activate (self, uri);
 }
 
 static void
@@ -468,13 +475,13 @@ gig_address_entry_measure (GtkWidget *widget,
   gtk_widget_measure (GTK_WIDGET (self->text), orientation, for_size,
                       minimum, natural, minimum_baseline, natural_baseline);
 
-  gig_address_entry_measure_icon (GTK_WIDGET (self->security_level_icon),
-                                  orientation, minimum, natural);
-
   gig_address_entry_measure_icon (GTK_WIDGET (self->find_icon),
                                   orientation, minimum, natural);
 
-  gig_address_entry_measure_icon (GTK_WIDGET (self->clear_icon),
+  gig_address_entry_measure_icon (GTK_WIDGET (self->security_level_icon),
+                                  orientation, minimum, natural);
+
+  gig_address_entry_measure_icon (GTK_WIDGET (self->go_icon),
                                   orientation, minimum, natural);
 
   if (orientation == GTK_ORIENTATION_HORIZONTAL)
@@ -556,13 +563,13 @@ gig_address_entry_size_allocate (GtkWidget *widget,
     g_assert_not_reached ();
   graphene_rect_round_extents (&bounds, &bounds);
 
-  gig_address_entry_allocate_icon (GTK_WIDGET (self->security_level_icon), !rtl,
-                                   height, baseline, &start, &end);
-
   gig_address_entry_allocate_icon (GTK_WIDGET (self->find_icon), !rtl,
                                    height, baseline, &start, &end);
 
-  gig_address_entry_allocate_icon (GTK_WIDGET (self->clear_icon), rtl,
+  gig_address_entry_allocate_icon (GTK_WIDGET (self->security_level_icon), !rtl,
+                                   height, baseline, &start, &end);
+
+  gig_address_entry_allocate_icon (GTK_WIDGET (self->go_icon), rtl,
                                    height, baseline, &start, &end);
 
   text_allocation.x = start;
@@ -730,8 +737,8 @@ gig_address_entry_class_init (GigAddressEntryClass *klass)
 
   gtk_widget_class_bind_template_child (widget_class, GigAddressEntry, text);
   gtk_widget_class_bind_template_child (widget_class, GigAddressEntry, find_icon);
-  gtk_widget_class_bind_template_child (widget_class, GigAddressEntry, clear_icon);
   gtk_widget_class_bind_template_child (widget_class, GigAddressEntry, security_level_icon);
+  gtk_widget_class_bind_template_child (widget_class, GigAddressEntry, go_icon);
   gtk_widget_class_bind_template_child (widget_class, GigAddressEntry, progress_bar);
   gtk_widget_class_bind_template_child (widget_class, GigAddressEntry, completion);
 
@@ -739,7 +746,7 @@ gig_address_entry_class_init (GigAddressEntryClass *klass)
   gtk_widget_class_bind_template_callback (widget_class, gig_address_entry_text_event_cb);
   gtk_widget_class_bind_template_callback (widget_class, gig_address_entry_text_changed_cb);
   gtk_widget_class_bind_template_callback (widget_class, gig_address_entry_text_activate_cb);
-  gtk_widget_class_bind_template_callback (widget_class, gig_address_entry_clear_released_cb);
+  gtk_widget_class_bind_template_callback (widget_class, gig_address_entry_go_released_cb);
   gtk_widget_class_bind_template_callback (widget_class, gig_address_entry_completion_activate_cb);
 
   g_type_ensure (GIG_TYPE_ADDRESS_COMPLETION);

@@ -4,7 +4,7 @@
 #include <string.h>
 
 static gboolean
-host_is_plausible (const gchar *host)
+gig_uri_host_is_plausible (const gchar *host)
 {
   if (g_hostname_is_ip_address (host))
     return TRUE;
@@ -18,15 +18,15 @@ host_is_plausible (const gchar *host)
   return FALSE;
 }
 
-gchar *
-gig_fixup_uri (const gchar *uri)
+static gchar *
+gig_uri_fixup (const gchar *uri)
 {
   const gchar *scheme;
   g_autofree gchar *uri_with_scheme = NULL;
   g_autoptr (GUri) parsed_uri = NULL;
   const gchar *host = NULL;
 
-  g_return_val_if_fail (uri != NULL && uri[0] != '\0', NULL);
+  g_assert (uri != NULL && uri[0] != '\0');
 
   scheme = g_uri_peek_scheme (uri);
   uri_with_scheme = scheme ? g_strdup (uri) : g_strconcat ("https://", uri, NULL);
@@ -39,18 +39,18 @@ gig_fixup_uri (const gchar *uri)
   if (!host)
     return NULL;
 
-  if (!scheme && !host_is_plausible (host))
+  if (!scheme && !gig_uri_host_is_plausible (host))
     return NULL;
 
   return g_steal_pointer (&uri_with_scheme);
 }
 
-gchar *
-gig_build_search_uri (const gchar *query)
+static gchar *
+gig_uri_for_search (const gchar *query)
 {
   g_autofree gchar *escaped_query = NULL;
 
-  g_return_val_if_fail (query != NULL && query[0] != '\0', NULL);
+  g_assert (query != NULL && query[0] != '\0');
 
   escaped_query = g_uri_escape_string (query, NULL, FALSE);
 
@@ -58,9 +58,24 @@ gig_build_search_uri (const gchar *query)
 }
 
 gchar *
-gig_get_base_domain (const gchar *uri,
-                     guint *start_index,
-                     guint *end_index)
+gig_uri_from_text (const gchar *text)
+{
+  gchar *uri;
+
+  g_return_val_if_fail (text != NULL && text[0] != '\0', NULL);
+
+  uri = gig_uri_fixup (text);
+
+  if (!uri)
+    uri = gig_uri_for_search (text);
+
+  return uri;
+}
+
+gchar *
+gig_uri_get_base_domain (const gchar *uri,
+                         guint *start_index,
+                         guint *end_index)
 {
   g_autoptr (GUri) parsed_uri = NULL;
   const gchar *host = NULL;

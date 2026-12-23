@@ -3,18 +3,18 @@ using Gtk 4.0;
 template $GigAddressEntry: Gtk.Widget {
     overflow: hidden;
 
-    Gtk.Image security_level_icon {
+    Gtk.Image find_icon {
+        icon-name: "system-search-symbolic";
         sensitive: false;
-        visible: false;
 
         styles [
             "left",
         ]
     }
 
-    Gtk.Image find_icon {
-        icon-name: "system-search-symbolic";
+    Gtk.Image security_level_icon {
         sensitive: false;
+        visible: false;
 
         styles [
             "left",
@@ -39,8 +39,8 @@ template $GigAddressEntry: Gtk.Widget {
         }
     }
 
-    Gtk.Image clear_icon {
-        icon-name: "edit-clear-symbolic";
+    Gtk.Image go_icon {
+        icon-name: "go-next-symbolic";
         visible: false;
 
         styles [
@@ -48,7 +48,7 @@ template $GigAddressEntry: Gtk.Widget {
         ]
 
         Gtk.GestureClick {
-            released => $gig_address_entry_clear_released_cb() swapped;
+            released => $gig_address_entry_go_released_cb() swapped;
         }
     }
 
