@@ -39,17 +39,30 @@ template $GigAddressEntry: Gtk.Widget {
         }
     }
 
-    Gtk.Image go_icon {
-        icon-name: "go-next-symbolic";
+    Gtk.Image clear_icon {
+        icon-name: "edit-clear-symbolic";
         visible: false;
+
+        Gtk.GestureClick {
+            released => $gig_address_entry_clear_released_cb() swapped;
+        }
 
         styles [
             "right",
         ]
+    }
+
+    Gtk.Image go_icon {
+        icon-name: "go-next-symbolic";
+        visible: false;
 
         Gtk.GestureClick {
             released => $gig_address_entry_go_released_cb() swapped;
         }
+
+        styles [
+            "right",
+        ]
     }
 
     Gtk.ProgressBar progress_bar {
