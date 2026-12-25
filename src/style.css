@@ -2,6 +2,23 @@ entry.address>progress {
     margin-bottom: 0;
 }
 
+address-completion-row {
+    border-spacing: 3px;
+}
+
+address-completion-row>.caption {
+    line-height: normal;
+}
+
+popover.address-completion listview>row:selected:not(:active) {
+    background-color: color-mix(in srgb, currentColor 10%, transparent);
+}
+
+popover.address-completion listview>row:hover:not(:selected):not(:active) {
+    background: none;
+}
+
+
 findbar .close,
 findbar .close:hover,
 findbar .close:active {
@@ -32,12 +49,4 @@ floatingbar label {
     padding: 4px 6px;
     margin: 6px;
     border-radius: 9px;
-}
-
-address-completion-row {
-    border-spacing: 3px;
-}
-
-address-completion-row>.caption {
-    line-height: normal;
 }

@@ -9,11 +9,24 @@ template $GigAddressCompletion: Gtk.Popover {
         propagate-natural-height: true;
         hscrollbar-policy: never;
 
-        Gtk.ListView {
-            single-click-activate: true;
+        Gtk.ListView list_view {
             activate => $gig_address_completion_list_view_activate_cb() swapped;
 
-            model: Gtk.SingleSelection selection {};
+            Gtk.EventControllerMotion {
+                enter => $gig_address_completion_list_view_enter_cb() swapped;
+                motion => $gig_address_completion_list_view_motion_cb() swapped;
+                leave => $gig_address_completion_list_view_leave_cb() swapped;
+            }
+
+            Gtk.GestureClick {
+                propagation-phase: capture;
+                pressed => $gig_address_completion_list_view_pressed_cb() swapped;
+            }
+
+            model: Gtk.SingleSelection selection {
+                autoselect: false;
+                can-unselect: true;
+            };
 
             factory: Gtk.BuilderListItemFactory {
                 template Gtk.ListItem {

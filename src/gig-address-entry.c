@@ -251,6 +251,39 @@ gig_address_entry_text_click_pressed_cb (GigAddressEntry *self,
 }
 
 static gboolean
+gig_address_entry_text_key_pressed_cb (GigAddressEntry *self,
+                                       guint keyval,
+                                       guint keycode,
+                                       GdkModifierType state,
+                                       GtkEventControllerKey *controller)
+{
+  g_assert (GIG_IS_ADDRESS_ENTRY (self));
+
+  if (state & (GDK_SHIFT_MASK | GDK_CONTROL_MASK | GDK_ALT_MASK | GDK_SUPER_MASK))
+    return GDK_EVENT_PROPAGATE;
+
+  switch (keyval)
+    {
+    case GDK_KEY_Down:
+    case GDK_KEY_KP_Down:
+      if (gig_address_completion_select_next (self->completion))
+        return GDK_EVENT_STOP;
+      break;
+
+    case GDK_KEY_Up:
+    case GDK_KEY_KP_Up:
+      if (gig_address_completion_select_previous (self->completion))
+        return GDK_EVENT_STOP;
+      break;
+
+    default:
+      break;
+    }
+
+  return GDK_EVENT_PROPAGATE;
+}
+
+static gboolean
 gig_address_entry_text_event_cb (GigAddressEntry *self,
                                  GdkEvent *event,
                                  GtkEventControllerLegacy *controller)
@@ -294,6 +327,9 @@ gig_address_entry_text_activate_cb (GigAddressEntry *self,
   g_autofree gchar *uri = NULL;
 
   g_assert (GIG_IS_ADDRESS_ENTRY (self));
+
+  if (gig_address_completion_activate_selected (self->completion))
+    return;
 
   text = gtk_editable_get_text (GTK_EDITABLE (widget));
   if (text[0] == '\0')
@@ -765,6 +801,7 @@ gig_address_entry_class_init (GigAddressEntryClass *klass)
   gtk_widget_class_bind_template_child (widget_class, GigAddressEntry, completion);
 
   gtk_widget_class_bind_template_callback (widget_class, gig_address_entry_text_click_pressed_cb);
+  gtk_widget_class_bind_template_callback (widget_class, gig_address_entry_text_key_pressed_cb);
   gtk_widget_class_bind_template_callback (widget_class, gig_address_entry_text_event_cb);
   gtk_widget_class_bind_template_callback (widget_class, gig_address_entry_text_changed_cb);
   gtk_widget_class_bind_template_callback (widget_class, gig_address_entry_text_activate_cb);

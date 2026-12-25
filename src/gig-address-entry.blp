@@ -33,6 +33,11 @@ template $GigAddressEntry: Gtk.Widget {
             pressed => $gig_address_entry_text_click_pressed_cb() swapped;
         }
 
+        Gtk.EventControllerKey {
+            propagation-phase: capture;
+            key-pressed => $gig_address_entry_text_key_pressed_cb() swapped;
+        }
+
         Gtk.EventControllerLegacy {
             propagation-phase: capture;
             event => $gig_address_entry_text_event_cb() swapped;
