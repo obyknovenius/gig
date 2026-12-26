@@ -3,8 +3,6 @@ using Gtk 4.0;
 template $GigFloatingBar: Gtk.Widget {
     can-target: false;
 
-    layout-manager: Gtk.BinLayout {};
-
     Gtk.Revealer revealer {
         transition-type: fade_slide_down;
 
@@ -13,4 +11,10 @@ template $GigFloatingBar: Gtk.Widget {
             ellipsize: middle;
         }
     }
+}
+
+Gtk.EventControllerMotion motion_controller {
+    propagation-phase: capture;
+    enter => $gig_floating_bar_motion_cb() swapped;
+    motion => $gig_floating_bar_motion_cb() swapped;
 }

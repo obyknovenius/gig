@@ -130,3 +130,16 @@ template $GigFoo: Gtk.Widget {
     ...
 }
 ```
+
+## Boolean names
+
+Name boolean struct fields, and the locals and parameters that mirror them, with a bare adjective or participle, without an `is_` prefix, as GTK and libadwaita mostly do:
+
+```c
+gboolean visible;
+gboolean expanded;
+```
+
+Use `has_`, `can_` or a similar prefix when the bare word would mean something else, such as `has_text` next to a `text` field. Keep `is_` for nouns, such as `is_separator`.
+
+Functions that return a boolean do use `is_`, `can_` or `has_`, whichever reads as a question: `gig_foo_is_visible ()`, `gig_foo_can_reload ()`.
